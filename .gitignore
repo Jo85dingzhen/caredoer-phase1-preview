@@ -1,0 +1,10 @@
+.DS_Store
+.local-data/
+__pycache__/
+*.sqlite3
+*.sqlite3-*
+*.env
+
+# Local-only operator/test console (token form; not for the public Pages build)
+admin.html
+admin.js

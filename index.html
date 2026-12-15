@@ -4,10 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
+  <meta name="robots" content="noindex, nofollow">
   <title>岗位与培训 | CareDoer</title>
-  <link rel="stylesheet" href="styles.css?v=directory">
-  <script defer src="data.js?v=pediatric-dec02"></script>
-  <script defer src="app.js?v=pediatric-dec02"></script>
+  <link rel="stylesheet" href="styles.css?v=20261214">
+  <script defer src="preview-config.js"></script>
+  <script defer src="intake-client.js"></script>
+  <script defer src="data.js?v=20261204"></script>
+  <script defer src="app.js?v=20261214"></script>
 </head>
 <body>
   <header class="masthead">
@@ -16,6 +19,9 @@
       <nav aria-label="主导航">
         <a href="#roles">找岗位</a>
         <a href="#courses">首批课程</a>
+        <a href="#payment-safety">报名与付款</a>
+        <button class="text-button" id="open-guide" type="button">凭证说明</button>
+        <a href="caredodo/index.html#/en">CareDoDo ↗</a>
         <button class="text-button" id="open-records" type="button">测试记录</button>
       </nav>
     </div>
@@ -25,7 +31,8 @@
       <div class="directory-heading">
         <p class="scope">加州 / 第一阶段</p>
         <h1 id="directory-title">岗位与培训</h1>
-        <p class="intro">选择岗位，查看对应课程、所需凭证和上岗步骤。</p>
+        <p class="intro">选择岗位，查看对应课程、所需凭证和入行步骤。首批重点：婴儿照护、老人陪伴、家庭托儿所经营。</p>
+        <p class="preview-status" id="connection-status" role="status">会议预览 · 通知与职业意向尚未接通正式接收渠道。</p>
       </div>
       <div class="list-heading">
         <h2>岗位目录</h2>
@@ -43,8 +50,48 @@
         <div class="course-list" id="course-grid"></div>
       </div>
     </section>
+    <section id="payment-safety" class="shell section payment-section" aria-labelledby="payment-title">
+      <div class="section-heading">
+        <p class="eyebrow" lang="en">Enrollment &amp; Payment / Safety</p>
+        <h2 id="payment-title">报名与付款 / 安全保障</h2>
+        <p class="intro">正式报名和付款只在 ALLCPR 官方页面完成。本网站不收取任何款项，不收集、不保存银行卡号或任何付款信息。</p>
+      </div>
+      <div class="pay-grid">
+        <article class="pay-card" aria-labelledby="pay-pediatric-title">
+          <span class="badge">官方报名与付款</span>
+          <h3 id="pay-pediatric-title">儿科急救与 CPR<span class="en" lang="en">Child Care Pediatric First Aid &amp; CPR</span></h3>
+          <p>报名和付款只通过 ALLCPR 官方 Enrollware 页面完成：</p>
+          <p class="pay-url" lang="en">https://allcpr.enrollware.com/enroll?id=14894939</p>
+          <p>本网站不收集、不保存银行卡号或任何付款信息。</p>
+          <dl class="pay-facts">
+            <!-- PRICE-TBC: $115 on site vs $119 in Kenny plan -->
+            <div><dt>费用</dt><dd>价格以 ALLCPR 报名页显示为准（页面价格待确认）</dd></div>
+            <div><dt>取消与退款</dt><dd>待确认（待 Andy 提供）；付款前请在 ALLCPR 报名页核对。</dd></div>
+          </dl>
+          <div class="actions"><a class="button button-primary" href="https://allcpr.enrollware.com/enroll?id=14894939" target="_blank" rel="noopener noreferrer">前往 ALLCPR 正式报名 ↗</a></div>
+        </article>
+        <article class="pay-card" aria-labelledby="pay-phs-title">
+          <span class="badge badge-muted">仅开放意向登记 · 无付款入口</span>
+          <h3 id="pay-phs-title">托育预防性健康与安全（PHS）<span class="en" lang="en">Child Care Preventive Health and Safety</span></h3>
+          <p>ALLCPR 预计于2026年12月开设 Child Care Preventive Health and Safety (PHS) 课程，目前开放意向登记，正式付费报名将在 EMSA 审批通过后开放。</p>
+          <p>本站不为 PHS 设置任何付款按钮或付款入口。</p>
+          <div class="actions"><button class="button button-outline" type="button" data-notice="phs">登记 PHS 开课意向（测试）</button></div>
+        </article>
+      </div>
+      <div class="safety" aria-labelledby="safety-title">
+        <h3 id="safety-title">安全保障要点 <span class="en-inline" lang="en">Safety</span></h3>
+        <ul>
+          <li>本站通过 HTTPS 访问（GitHub Pages 强制 HTTPS）。</li>
+          <li>付款仅通过官方报名 / 付款渠道（ALLCPR Enrollware）完成。</li>
+          <li>意向登记只收集联系所需的最少信息（称呼、邮箱、可选的意向岗位），仅用于课程通知联系。</li>
+          <li>本站不收集、不要求、不保存任何密码。请勿在表单中填写密码或银行卡信息。</li>
+          <li>儿科急救与 CPR 课程：ALLCPR 为发证机构，课程为 EMSA 批准的课程，结业证书带 EMSA 贴标。</li>
+          <li id="preview-mode-note">本站为会议预览：开班通知和职业意向表单目前不发送、不保存任何信息；「只表达兴趣」和「测试记录」演示仅保存在您当前的浏览器中，不会发送给 ALLCPR 或任何服务器。</li>
+        </ul>
+      </div>
+    </section>
   </main>
-  <footer><div class="shell footer-inner"><span>CareDoer · ALLCPR</span><span>演示站 · 测试记录保存在当前浏览器</span></div></footer>
+  <footer><div class="shell footer-inner"><span>CareDoer · ALLCPR</span><span>正式课程报名和付款在 ALLCPR 完成；本站表单用于评审与本机测试。</span><a href="#payment-safety">报名与付款 / 安全保障</a></div></footer>
   <dialog id="dialog" aria-labelledby="dialog-title">
     <div class="dialog-header"><h2 id="dialog-title"></h2><button class="close" id="close-dialog" type="button" aria-label="关闭">×</button></div>
     <div id="dialog-body"></div>

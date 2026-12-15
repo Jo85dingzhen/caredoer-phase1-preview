@@ -267,19 +267,19 @@ const roles = [
 const courses = {
   pediatric: {
     title: '托育儿科急救、CPR 与 AED',
-    status: '开放报名',
-    description: '首班：2026 年 12 月 2 日（周三）上午 9:00 至下午 5:00（加州时间）· 8 小时 · $115 · San Jose',
+    status: '开放报名（首班已开课）',
+    description: '首班已于 2026 年 12 月 2 日（周三）上午 9:00 开课（加州时间）· 8 小时 · $115 · San Jose。后续班次待确认。',
     enrollmentDetails: '1631 N First Street, Suite 200, San Jose, CA 95112',
-    credential: '课程结业证书（Certificate of Completion）由 ALLCPR 出具，附 EMSA 儿科急救和儿科 CPR 课程结业贴纸。',
-    action: '查看首班与报名',
+    credential: '发证主体为 ALLCPR。课程已获 EMSA 批准，结业证书附有 EMSA 官方认证贴纸。凭证名称暂定 Child Care Pediatric First Aid & CPR Course Completion Certificate，最终以证书模板为准。',
+    action: '前往报名',
     links: [{ label: '前往 ALLCPR 正式报名', url: 'https://allcpr.enrollware.com/enroll?id=14894939' }],
     sessions: ['示例班次 A', '示例班次 B'],
   },
   phs: {
     title: '托育预防性健康与安全（PHS）',
-    status: '仅收意向',
-    description: '有兴趣参加托育预防性健康与安全课程？可在此预览意向登记。',
-    action: '查看意向登记',
+    status: '意向登记',
+    description: 'ALLCPR 预计于2026年12月开设 Child Care Preventive Health and Safety (PHS) 课程，目前开放意向登记，正式付费报名将在 EMSA 审批通过后开放。',
+    action: '登记开课意向',
     mode: 'interest',
     interestOnly: true,
   },
@@ -317,4 +317,30 @@ const courses = {
     action: '查看红会课程',
     links: [{ label: '前往红会官方课程页', url: 'https://www.redcross.org/take-a-class/first-aid/cat-dog-first-aid' }],
   },
+};
+
+// Publication facts remain separate from Kenny's target schedule.
+// Unconfirmed prices/dates must not create a paid enrollment link.
+// PRICE-TBC: $115 on site vs $119 in Kenny plan (pediatric price, description and priorityScenarios).
+const courseFacts = {
+  pediatric: { roleIds: ['18','19','20','21','22','23','24','25','26','38'], hours: '8 小时', price: '$115（Andy 已确认的 12/2 首班）', provider: 'ALLCPR', credential: courses.pediatric.credential, refund: '退款、取消和改期规则待 Andy 提供；付款前请在 ALLCPR 报名页核对。', next: '首班已于 2026/12/02（周三）上午 9:00 开课；后续班次（计划 12/12、12/19、1/9）待确认。', verified: '依据 Andy 2026-12-04 确认的首班日期、报名链接、发证主体和凭证名称（暂定，最终以证书模板为准）；后续班次待确认。' },
+  phs: { roleIds: ['22','23','24','25','26'], hours: '计划 8 小时，以最终放行版本为准', price: '待正式开放报名时公布', provider: '计划由 ALLCPR 交付，具体以放行资料为准', credential: '发证范围与样张待确认；当前仅开放意向登记。', refund: '尚未开放付款；退款规则在付费报名开放前公布。', next: '待确认；计划班期 12/20 和 1/10 是否为最终安排仍待确认。', verified: '对外文案按 Andy 2026-12-04 原文；仅开放意向登记，无付费入口。付费报名切换由 Andy 通知；Kenny 审核通过后再更新。意向收集方式待确认。' },
+  adult: { roleIds: ['01','04','38','02','03'], hours: '依所选课程与班次', price: '成人急救与 BLS 分别以对应报名页为准', provider: '按 ALLCPR 所选课程页面', credential: courses.adult.credential, refund: '按对应报名页规则；统一展示文案待 Andy 确认。', next: '现有课程继续报名，查看对应课程班次。', verified: '成人急救与 BLS 为不同课程，不共用价格或发证口径。' },
+  ec: { roleIds: ['01','02','03','04'], hours: '计划 16 小时：C0 4 小时 + E0 12 小时', price: '待试讲及审核后确认', provider: '具体交付主体待 Andy 确认', credential: courses.ec.credential, refund: '未开放付款，正式上架前公布。', next: '备课与试讲中，开班日期待确认。', verified: '仅开放开班通知登记，不代表具备上岗或接单资格。' },
+  babysitter: { roleIds: ['19','20'], hours: '待授权与交付版本核验', price: '待授权核查后确认', provider: '待 Andy 提供授权及讲师核验结果', credential: courses.babysitter.credential, refund: '未开放付款，正式上架前公布。', next: '授权和师资核查后公布；当前登记意向。', verified: '11/20 为内部授权核查目标，不是已确认开课日。' },
+  pet: { roleIds: ['42','43','44','45'], hours: '以红会官方课程页为准', price: '以红会官方课程页为准', provider: '美国红十字会（外部课程）', credential: courses.pet.credential, refund: '依红会官方课程与购买规则。', next: '外部线上课程；具体开放状态以红会页面为准。', verified: 'CareDoer 提供外部入口，不处理该课程订单或退款。' },
+};
+
+courses.phs.status = '意向登记';
+courses.phs.description = 'ALLCPR 预计于2026年12月开设 Child Care Preventive Health and Safety (PHS) 课程，目前开放意向登记，正式付费报名将在 EMSA 审批通过后开放。';
+courses.phs.action = '登记开课意向';
+courses.ec.mode = 'interest';
+courses.ec.action = '了解课程与登记通知';
+roles.find(role => role.id === '20').courses = ['babysitter', 'pediatric'];
+roles.find(role => role.id === '20').title = '婴儿照护员（婴幼儿日间看护员）';
+
+const priorityScenarios = {
+  '20': { route: ['了解 Babysitter’s Training，当前登记意向', '参加适用儿科急救／CPR 课程', '按实际安置方式核对 TrustLine 等要求', '后续完成资格审核与签约，再申请服务机会'], cost: '已确认儿科急救首班 $115；Babysitter 费用待核；政府办理费用另计。', duration: '儿科急救 8 小时；其他课程、登记和审核时间待确认。' },
+  '01': { route: ['查看现有成人急救／CPR／AED 课程', '登记 EC-L1 开班通知', '按实际服务主体与用工方式核对 HCA、健康与培训材料', '后续完成资格审核与签约，再申请服务机会'], cost: '成人急救以所选班次为准；EC-L1 费用待核；政府与健康检查费用另计。', duration: 'EC-L1 计划 16 小时，开班待定；注册、健康材料和审核另计。' },
+  '25': { route: ['参加适用儿科急救／CPR 课程', '登记 PHS 开班通知，放行后再报名', '核对强制报告人培训及 CDSS 执照申请材料', '按 CDSS 流程办理许可；课程结业不等于获得执照'], cost: '已确认儿科急救首班 $115；PHS 价格待放行；执照等费用另计，不展示未经确认的套餐合计。', duration: '两门课程各计划 8 小时；PHS 班次、许可办理时间待确认。' },
 };
