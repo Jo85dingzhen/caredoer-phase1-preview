@@ -7,6 +7,8 @@ const get = (id) => document.getElementById(id);
 const dialog = get('dialog');
 const dialogBody = get('dialog-body');
 const storageKey = 'caredoer-jojo-preview-v1';
+const recordMaxAge = 24 * 60 * 60 * 1000;
+const recordLimit = 50;
 let activeCategory = 'all';
 let activeRole = '23';
 
@@ -82,13 +84,13 @@ function showIntake(kind, courseId = '', roleId = '') {
     <p class="dialog-copy">${career ? '用于后续职业方向沟通，不构成录用、上岗或接单许可。' : '用于接收该课程的开班消息。当前没有该课程的付费入口。'}</p>
     <p class="demo-note">${window.CareIntake.enabled() ? '本机联调：仅使用示例资料，记录会保存在本机测试数据库。Eddie 尚未收到，系统不会发邮件。' : '静态评审：仅使用示例资料，信息不会发送或保存。正式接收渠道待确认。'}</p>
     <form id="intake-form">
-      <label class="field">称呼 <input name="name" required maxlength="80" autocomplete="off" placeholder="Test Learner"></label>
-      <label class="field">通知邮箱 <input name="email" type="email" required maxlength="160" autocomplete="off" placeholder="learner@example.com"></label>
+      <label class="field">称呼（最少信息）<input name="name" required maxlength="80" autocomplete="off" placeholder="Test Learner"></label>
+      <label class="field">通知邮箱（最少信息）<input name="email" type="email" required maxlength="160" autocomplete="off" placeholder="learner@example.com"></label>
       <label class="field">意向岗位${career ? '' : '（选填）'}<select name="roleId" ${career ? 'required' : ''}><option value="">请选择</option>${options.map(role => `<option value="${role.id}" ${role.id === roleId ? 'selected' : ''}>${role.id} · ${role.title}</option>`).join('')}</select></label>
       <label class="check"><input name="careerOptIn" type="checkbox" ${career ? 'required' : ''}><span>自愿登记为 CareDoer，并接受后续资格核验。${career ? '' : '不勾选也可登记课程开班通知。'}</span></label>
-      <label class="check"><input name="contactConsent" type="checkbox" required><span>了解本次为测试，同意按所选目的处理示例联系方式。</span></label>
+      <label class="check"><input name="contactConsent" type="checkbox" required><span>我了解这是测试，并同意按所选目的处理示例联系方式；我已阅读<a href="#privacy">隐私说明</a>。</span></label>
       <p class="form-message" role="status"></p>
-      <p class="form-note">只收集称呼、邮箱和意向岗位，仅用于课程通知或职业意向联系；不收集密码、银行卡或任何付款信息，请勿填写。</p>
+      <p class="form-note">提交即会收集称呼、邮箱、意向岗位及同意状态，仅用于课程通知或职业意向演示。<a href="#privacy">隐私说明</a>。不收集密码、银行卡或任何付款信息，请勿填写敏感信息。</p>
       <button type="submit" class="button button-primary">${window.CareIntake.enabled() ? '保存到本机测试库' : '预览提交结果'}</button>
     </form>`);
   const intakeForm = get('intake-form');
@@ -135,12 +137,13 @@ function showForm(mode, courseId = '', roleId = '') {
     ${role && course ? `<p class="dialog-copy">对应岗位 · ${role.title}</p>` : ''}
     <form id="preview-form">
       <p class="demo-note">${interestOnly ? '本次意向仅保存在当前浏览器，不会发送给 ALLCPR。' : '请使用示例姓名和邮箱。测试记录仅保存在当前浏览器。'}</p>
-      ${interestOnly ? '' : `<label class="field">测试姓名 <input name="name" required maxlength="100" autocomplete="off" placeholder="例如 Test Learner"></label>
-      <label class="field">测试邮箱 <input name="email" type="email" required maxlength="160" autocomplete="off" placeholder="例如 learner@example.com"></label>`}
+      ${interestOnly ? '' : `<label class="field">测试姓名（最少信息）<input name="name" required maxlength="100" autocomplete="off" placeholder="例如 Test Learner"></label>
+      <label class="field">测试邮箱（最少信息）<input name="email" type="email" required maxlength="160" autocomplete="off" placeholder="例如 learner@example.com"></label>`}
       ${registration ? `<label class="field">演示班次<select name="session" required><option value="">选择示例班次</option>${sessionOptions}</select></label>` : ''}
       ${registration || roleInterest ? '<label class="check"><input name="caredoer" type="checkbox" value="yes">我愿意登记为 CareDoer，并接受后续资格核验。</label>' : ''}
+      <label class="check"><input name="privacyConsent" type="checkbox" required><span>我已阅读<a href="#privacy">隐私说明</a>，并同意本次测试按说明处理示例数据。</span></label>
       <p class="form-message" role="status"></p>
-      <p class="form-note">${interestOnly ? '不收集姓名、邮箱、密码或付款信息。' : '仅收集示例姓名和邮箱，只保存在当前浏览器；不收集密码、银行卡或任何付款信息。'}</p>
+      <p class="form-note">${interestOnly ? '提交即会记录兴趣、课程及同意状态；不收集姓名、邮箱、密码或付款信息。' : '提交即会收集示例姓名、邮箱、课程/班次、岗位意向及同意状态，只保存在当前浏览器；不收集密码、银行卡或任何付款信息。'} <a href="#privacy">隐私说明</a></p>
       <div class="actions"><button class="button button-primary" type="submit">${button}</button></div>
     </form>`);
   get('preview-form').addEventListener('submit', (event) => {
@@ -162,7 +165,7 @@ function showForm(mode, courseId = '', roleId = '') {
         session: fields.get('session') || '',
         caredoer: fields.get('caredoer') === 'yes',
         status: registration ? 'registered' : 'interest',
-        created: new Date().toISOString(),
+        savedAt: new Date().toISOString(),
       });
       writeRecords(records);
     } catch {
@@ -175,11 +178,30 @@ function showForm(mode, courseId = '', roleId = '') {
 }
 
 function readRecords() {
-  return JSON.parse(localStorage.getItem(storageKey) || '[]');
+  const stored = JSON.parse(localStorage.getItem(storageKey) || '[]');
+  const cutoff = Date.now() - recordMaxAge;
+  const records = Array.isArray(stored) ? stored.filter((record) => {
+    const savedAt = Date.parse(record?.savedAt);
+    return Number.isFinite(savedAt) && savedAt >= cutoff;
+  }).slice(-recordLimit) : [];
+  if (!Array.isArray(stored) || records.length !== stored.length) localStorage.setItem(storageKey, JSON.stringify(records));
+  return records;
 }
 
 function writeRecords(records) {
-  localStorage.setItem(storageKey, JSON.stringify(records));
+  localStorage.setItem(storageKey, JSON.stringify(records.slice(-recordLimit)));
+}
+
+function clearRecords() {
+  localStorage.removeItem(storageKey);
+  const message = get('record-message');
+  if (message) {
+    showRecords();
+    const updated = get('record-message');
+    if (updated) updated.textContent = '本机记录已清除。';
+    return;
+  }
+  else showDialog('本机记录已清除', '<p class="dialog-copy">当前浏览器内的测试记录已清除。</p>');
 }
 
 const statusLabels = { registered: '已报名', interest: '意向登记', cancelled: '已取消', refunded: '已退款' };
@@ -194,11 +216,12 @@ function showRecords() {
   }
   showDialog('测试记录', `
     <div class="actions"><button class="button button-outline" type="button" data-demo-registration>模拟儿科急救报名</button></div>
+    <p class="form-note">记录只保存在当前浏览器，最多保留 24 小时。<button class="text-button" type="button" data-clear-records>清除本机记录 / Clear saved data</button></p>
     ${records.length ? `
     <p class="dialog-copy">按课汇总使用班次和报名状态。CareDoer 意向名单只包含勾选意向的记录。所有状态均为模拟，不对应真实订单或付款。</p>
     <div class="actions"><button class="button button-secondary" data-export="summary" type="button">导出按课报名</button><button class="button button-outline" data-export="interest" type="button">导出 CareDoer 意向</button><button class="button button-outline" data-export="all" type="button">导出全部记录</button></div>
     <p id="record-message" class="form-message" role="status"></p><ul class="record-list" id="record-list"></ul>` :
-    '<p>还没有测试记录。可从课程或岗位详情提交一条测试数据。</p>'}`);
+    '<p>还没有测试记录。可从课程或岗位详情提交一条测试数据。</p><p id="record-message" class="form-message" role="status"></p>'}`);
   if (!records.length) return;
   for (const record of records.slice().reverse()) {
     const item = document.createElement('li');
@@ -266,10 +289,10 @@ function downloadCsv(kind) {
   let records = readRecords();
   if (kind === 'interest') records = records.filter((record) => record.caredoer);
   const rows = kind === 'summary' ? summaryRows(records) : [
-    ['姓名', '邮箱', '课程', '演示班次', '岗位编号', 'caredoer_interest', '状态', '记录时间（UTC）'],
+    ['姓名', '邮箱', '课程', '演示班次', '岗位编号', 'caredoer_interest', '状态', '保存时间（UTC）'],
     ...records.map((record) => [
       record.name, record.email, courses[record.courseId]?.title, record.session,
-      record.roleId, record.caredoer ? 'yes' : 'no', statusLabels[record.status], record.created,
+      record.roleId, record.caredoer ? 'yes' : 'no', statusLabels[record.status], record.savedAt,
     ]),
   ];
   const contents = '\ufeff' + rows.map((row) => row.map(csvCell).join(',')).join('\r\n');
@@ -330,4 +353,7 @@ document.addEventListener('click', (event) => {
   if (records !== undefined) showRecords();
   if (recordId) advanceRecord(recordId);
   if (exportKind) downloadCsv(exportKind);
+  if (button.dataset.clearRecords !== undefined) clearRecords();
 });
+
+try { readRecords(); } catch { /* storage unavailable: nothing to purge */ }
