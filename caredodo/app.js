@@ -9,11 +9,14 @@
   let params = new URLSearchParams();
   let homeZip = '';
   let lookupZip = '';
+  let receipt = null;
   // Memory only. Kept across language changes, cleared when leaving the assessment.
   let assessmentAnswers = {};
   let assessmentComplete = false;
   let assessmentStep = 0;
   const t = (en, zh) => lang === 'zh' ? zh : en;
+  const production = () => window.CareBackend?.isProduction?.() === true;
+  const normalizeZip = value => window.CareBackend?.normalizeZip?.(value) || (String(value || '').trim().match(/^(\d{5})(?:-\d{4})?$/)?.[1] || '');
   const local = value => value?.[lang] || '';
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const url = (path = '', values = {}) => {
@@ -27,10 +30,10 @@
   const serviceById = id => data.services.find(s => s.id === id);
   const cityById = id => data.cities.find(c => c.id === id);
   const cityName = c => `${local(c.name)}, ${c.state}`;
-  const cityForZip = zip => data.cities.find(c => c.zips.includes(zip));
+  const cityForZip = zip => data.cities.find(c => c.zips.includes(normalizeZip(zip)));
   const price = () => t('Price to be confirmed · Consult first', '价格待定 · 预约咨询');
   const scope = () => t('Bay Area & Los Angeles · Launch areas planned', '湾区与洛杉矶 · 首发规划区');
-  const demoNote = () => t('Preview only. Cities, ZIP codes and availability statuses below are examples, not confirmed service coverage. All requests stay in this page; nothing is sent.', '仅供预览。下方城市、邮编与服务状态均为示例，不代表已确认的服务区域。所有登记仅在本页演示，不会发送。');
+  const demoNote = () => production() ? t('Example coverage only. Submit a request to ask about your area.', '此处为覆盖示例，可提交需求了解所在地区的情况。') : t('Preview only. Cities, ZIP codes and availability statuses below are examples, not confirmed service coverage. All requests stay in this page; nothing is sent.', '仅供预览。下方城市、邮编与服务状态均为示例，不代表已确认的服务区域。所有登记仅在本页演示，不会发送。');
   const coverageNote = () => `<p class="notice">${esc(demoNote())}</p>`;
   const list = items => `<ul class="clean-list">${items.map(item => `<li>${esc(item)}</li>`).join('')}</ul>`;
   const photos = {
@@ -65,64 +68,77 @@
   const heading = (eyebrow, title, intro = '', withPhoto = true) => `<div class="page-heading"><div><p class="eyebrow">${esc(eyebrow)}</p><h1>${esc(title)}</h1>${intro ? `<p class="lead">${esc(intro)}</p>` : ''}</div>${withPhoto ? photo(pagePhoto(), 'page-photo') : ''}</div><!-- page-heading-end -->`;
   const sectionHead = (n, title, intro = '') => `<div class="section-heading"><p class="eyebrow">${n}</p><h2>${esc(title)}</h2>${intro ? `<p class="muted">${esc(intro)}</p>` : ''}</div>`;
   const faq = (items, title = t('Questions, answered', '常见问题')) => `<section class="section faq-section"><div class="shell faq-layout"><div><p class="eyebrow">FAQ</p><h2>${esc(title)}</h2></div><div class="faq-list">${items.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div></div></section>`;
+  const followUp = () => production()
+    ? t('Staff review your request and confirm the tasks, availability and cost with you before a visit. If you submitted while signed in, you can check progress in your account.', '工作人员会先核对需求，上门前还需与您确认任务、时间和费用。登录后提交的需求可在“我的账户”查看进度。')
+    : t('Preview only. No request is sent and no visit is booked.', '此表单仅供预览，不发送需求，也不会预约上门。');
   const commonFaq = () => [
-    [t('Can I request support for a parent?', '可以替父母提出需求吗？'), t('Yes. The request separates the person receiving support from the booking contact and any family member authorized to view service summaries.', '可以。需求表区分服务对象、预约联系人，以及获授权查看服务摘要的家属。')],
+    [t('Can I request support for a parent?', '可以替父母提出需求吗？'), t('Yes. Use your own contact details and describe the tasks. Please omit your parent’s name, street address and medical information.', '可以。请留下您自己的联系方式，简述需要的帮助。请勿填写父母的姓名、详细地址或医疗信息。')],
     [t('Is this medical care?', '这是医疗护理吗？'), t('The pilot focuses on companionship, daily living assistance and light housekeeping. Medical nursing and clinical procedures are outside this scope and require human assessment.', '试点聚焦老人陪伴、日常生活协助和适老化轻家务。医疗护理与临床操作不在首期范围内，相关需求需人工评估。')],
-    [t('Does a request confirm a visit?', '登记后就确定上门吗？'), t('No. Operations must confirm the task, staffing and time, then both parties confirm the arrangement. This preview does not send requests or book visits.', '不会。运营需先确认任务、人手和时间，再由双方确认安排。本预览不发送需求，也不创建真实预约。')],
-    [t('What does it cost?', '费用是多少？'), t('Pricing, minimum visit duration, cancellation and refund rules are awaiting confirmation. Consult first; there is no payment in this preview.', '价格、最低服务时长、取消和退款规则均待确认。请先预约咨询；本预览没有付款功能。')]
+    [t('Does a request confirm a visit?', '登记后就确定上门吗？'), followUp()],
+    [t('What does it cost?', '费用是多少？'), t('Pricing, minimum visit duration, cancellation and refund rules are awaiting confirmation. Submitting a request is free.', '价格、最低服务时长、取消和退款规则均待确认。提交需求不会扣费。')]
   ];
   const status = (zip, service) => service.status === 'coming'
     ? 'coming'
     : (data.zipAvailability[zip]?.[service.id] || 'interest');
   const selectedZip = city => city?.zips.includes(lookupZip) ? lookupZip : '';
   const badge = (zip, service) => {
+    if (production() && service.status === 'active') return '';
     const state = status(zip, service);
     const label = state === 'coming' ? t('Coming soon', '即将开放') : `${t('Example: ', '示例：')}${local(data.availability[state])}`;
     return `<span class="badge badge-${state}">${esc(label)}</span>`;
   };
   const serviceCard = (s, city) => `<article class="service-card"><div class="card-top"><span class="index">${s.code}</span><span class="product">${esc(s.product || t('Future service', '后续服务'))}</span>${s.status === 'coming' ? badge('', s) : ''}</div><h3>${link(city ? `cities/${city.id}/${s.id}` : `services/${s.id}`, esc(local(s.name)), '', { zip: selectedZip(city) })}</h3><p>${esc(local(s.summary))}</p>${selectedZip(city) && s.status === 'active' ? badge(selectedZip(city), s) : ''}<div class="card-bottom">${link(city ? `cities/${city.id}/${s.id}` : `services/${s.id}`, esc(t('Explore service', '查看服务')) + ' <span aria-hidden="true">→</span>', 'text-link', { zip: selectedZip(city) })}</div></article>`;
   const servicesGrid = (services = active(), city) => `<div class="service-grid">${services.map(s => serviceCard(s, city)).join('')}</div>`;
-  const plansGrid = () => `<div class="plan-grid">${data.plans.map(p => `<article class="plan-card"><p class="product">${p.name}</p><h3>${esc(local(p.title))}</h3><p>${esc(local(p.description))}</p><p class="price">${esc(price())}</p>${link('request', esc(t('Discuss this plan', '咨询此计划')) + ' →', 'text-link', { plan: p.id })}</article>`).join('')}</div>`;
+  const plansGrid = () => `<div class="plan-grid">${data.plans.map(p => `<article class="plan-card"><p class="product">${p.name}</p><h3>${esc(local(p.title))}</h3><p>${esc(local(p.description))}</p><p class="price">${esc(price())}</p>${link('request', esc(t(`Discuss ${p.name}`, `咨询 ${p.name} 计划`)) + ' →', 'text-link', { plan: p.id })}</article>`).join('')}</div>`;
   const processSteps = () => [
     [t('Tell us about your day', '说明家庭日常'), t('Share your ZIP code, the tasks you need help with, language and preferred times.', '说明邮编、需要协助的任务、语言与偏好时段。')],
     [t('Review the possibilities', '人工核对需求'), t('Operations reviews the service scope, qualifications, staffing and travel area.', '运营核对服务范围、人员资格、人手与交通半径。')],
     [t('Agree on the details', '双方确认安排'), t('Both parties confirm the person, tasks, time, price and terms before a visit.', '上门前，双方确认人选、任务、时间、费用与条款。')],
-    [t('Visit, then follow through', '到访、交接与反馈'), t('A visit record and authorized family summary support feedback and the next arrangement.', '记录到访与交接，获授权家属查看摘要，再沟通反馈与后续安排。')]
+    [t('Visit, then follow through', '到访、交接与反馈'), t('After a visit, discuss what worked, what to change and whether another visit would help.', '服务后，沟通哪些帮助合适、哪些需要调整，再商量下一次安排。')]
   ];
   const processGrid = () => `<ol class="process-grid">${processSteps().map(([title, copy], i) => `<li><span class="step-number">0${i + 1}</span><h3>${esc(title)}</h3><p>${esc(copy)}</p></li>`).join('')}</ol>`;
-  const zipForm = (value = '', onHome = false) => `<form id="zip-form" class="zip-form">
+  const zipForm = (value = '') => `<form id="zip-form" class="zip-form">
     <label for="zip">${esc(t('ZIP code', '邮编'))}</label>
     <div class="zip-controls">
-      <input id="zip" name="zip" type="text" inputmode="numeric" autocomplete="postal-code" pattern="[0-9]{5}" maxlength="5" placeholder="${t('Enter ZIP code', '输入 5 位邮编')}" value="${esc(value)}" required aria-describedby="zip-hint">
-      <button class="button button-primary" type="submit">${esc(t('Check your area', '查询您所在的地区'))}</button>
+      <input id="zip" name="zip" type="text" inputmode="numeric" autocomplete="postal-code" pattern="[0-9]{5}(-[0-9]{4})?" maxlength="10" placeholder="${t('Enter ZIP code', '输入 5 位邮编')}" value="${esc(value)}" required aria-describedby="zip-hint">
+      <button class="button button-primary" type="submit">${esc(production() ? t('Check area', '查询服务范围') : t('Check example area', '查看示例地区'))}</button>
     </div>
-    <p class="small" id="zip-hint">${esc(onHome
-      ? t('Preview only · Service areas are illustrative.', '仅供演示 · 服务区域为示例。')
-      : t('Enter a five-digit US ZIP code. Try 94301 for an example.', '请输入 5 位美国邮编，可用 94301 查看示例。'))}</p>
-    <p class="sensitive-warning">${esc(t('Do not enter medical, health or other sensitive information.', '请勿输入医疗、健康或其他敏感信息。'))}</p>
-    <p class="collection-notice">${esc(t('Submitting checks this ZIP only in this page and keeps it in memory, not in the URL or persistent browser storage.', '提交仅在本页查询该邮编；邮编只保存在内存中，不会写入网址或持久浏览器存储。'))} ${link('privacy', esc(t('Privacy Notice', '隐私说明')), 'text-link')}</p>
+    <p class="small" id="zip-hint">${window.CareBackend?.isDemo
+      ? t('Sample ZIP check only. No data leaves this demo.', '本机仅模拟邮编查询，不发送资料。') : production()
+      ? t('We send the five-digit ZIP to Supabase to check coverage.', '我们将五位邮编发送至 Supabase 查询服务范围。')
+      : `${t('Preview only. Try a sample ZIP.', '当前为演示，可试用示例邮编。')} <button class="text-link inline-button" type="button" data-try-zip="94301">94301</button>`}
+      ${policyLink('privacy')}</p>
   </form>`;
   const cta = () => `<section class="section cta-section"><div class="shell closing-cta"><div><p class="eyebrow">${esc(t('A good place to start', '从家庭需求开始'))}</p><h2>${esc(t('Let’s talk about your family’s day.', '聊聊您和家人的日常需要。'))}</h2><p>${esc(t('Share the tasks you have in mind. Timing, scope and availability come next.', '先说明希望获得的支持，再确认范围、时段与人手。'))}</p></div>${button('request', t('Request a consultation', '预约咨询'))}</div></section>`;
   const meta = (title, description) => { document.title = `${title} | CareDoDo`; document.querySelector('meta[name="description"]').content = description; };
 
+  function currentService() {
+    return /^(services\/[^/]+|cities\/[^/]+\/[^/]+)$/.test(route)
+      ? serviceById(route.split('/').at(-1)) : undefined;
+  }
+
   function renderChrome() {
     main.inert = false;
     footer.inert = false;
+    const service = currentService();
     const navItems = [
       ['services', t('Find support', '找服务')],
       ['plans', t('Family plans', '家庭服务计划')],
+      ['request', t('Request help', '填写需求')],
       ['safety', t('Trust & safety', '信任与安全')]
     ];
     const nav = navItems.map(([path, label]) => {
       const current = route === path || route.startsWith(path + '/') ||
         (path === 'services' && /^(cities|areas)(\/|$)/.test(route));
-      return `<a href="${url(path)}"${current ? ' aria-current="page"' : ''}>${esc(label)}</a>`;
+      const values = path === 'request' && service?.status === 'active' ? { service: service.id } : {};
+      const href = route === 'request' && path === route ? location.hash : url(path, values);
+      return `<a href="${esc(href)}"${current ? ' aria-current="page"' : ''}>${esc(label)}</a>`;
     }).join('');
     header.innerHTML = `<header class="masthead"><div class="shell header-inner">
-      ${link('', '<span class="brand-name">CareDoDo</span><span class="brand-sub" lang="zh-CN">康都都</span>', 'brand')}
+      ${link('', '<svg class="brand-mark" viewBox="0 0 44 44" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21 22 5l19 16M9 17v17q0 4 4 4h18q4 0 4-4V17"/><path d="M22 32c-3-3-9-6-9-11 0-5 6-7 9-2 3-5 9-3 9 2 0 5-6 8-9 11Z" fill="currentColor" stroke="none"/></svg><span class="brand-name">CareDoDo</span><span class="brand-sub" lang="zh-CN">康都都</span>', 'brand')}
       <nav id="primary-nav" aria-label="${t('Main navigation', '主导航')}">
-        ${nav}${link('account', esc(t('Log in', '登录')), 'header-login')}
-        <div class="mobile-nav-extra">${link('cities', esc(t('Service cities', '服务城市')))}${link('community', esc(t('Community & advancement', '社区与晋阶')))}${button('request', t('Request a consultation', '预约咨询'))}</div>
+        ${nav}${link('account', esc(production() ? t('Account', '我的账户') : t('Workspace (planned)', '工作台（规划中）')), 'header-login')}
+        <div class="mobile-nav-extra">${link('cities', esc(t('Service cities', '服务城市')))}${link('how', esc(t('How it works', '如何运作')))}${link('community', esc(t('Community & advancement', '社区与晋阶')))}${button('join', t('Become a CareDoer', '成为康都人'))}</div>
       </nav>
       <div class="header-tools">
         <button id="language-switch" class="language-button" type="button" lang="${lang === 'en' ? 'zh-CN' : 'en'}" aria-label="${t('Switch to Chinese', 'Switch to English')}">${t('中文', 'EN')}</button>
@@ -134,11 +150,14 @@
       [t('At home', '家庭服务'), active().map(s => [`services/${s.id}`, local(s.name)]).concat([['plans', t('Family plans', '家庭服务计划')], ['how', t('How it works', '如何运作')]])],
       [t('Our places', '服务城市'), [['cities', t('Bay Area & Los Angeles', '湾区与洛杉矶')], ['cities/palo-alto', 'Palo Alto'], ['cities/los-angeles', 'Los Angeles']]],
       [t('CareDoers', '康都人'), [['join', t('Become a CareDoer', '成为康都人')], ['join/assessment', t('Career self-assessment', '职业自评')], ['join/requirements', t('Qualifications & training', '认证与培训')], ['community', t('Community & advancement', '社区与晋阶')]]],
-      [t('CareDoDo', '公司与政策'), [['about', t('About us', '关于我们')], ['contact', t('Contact & partnerships', '联系与机构合作')], ['safety', t('Trust & safety', '信任与安全')], ['account', t('Account preview', '账号规划')], ['privacy', t('Privacy · Draft', '隐私 · 待定稿')], ['terms', t('Terms · Draft', '条款 · 待定稿')]]]
+      [t('CareDoDo', '公司与政策'), [['about', t('About us', '关于我们')], ['contact', t('Contact & partnerships', '联系与机构合作')], ['safety', t('Trust & safety', '信任与安全')], ['account', production() ? t('Account', '我的账户') : t('Workspace (planned)', '工作台（规划中）')], ['privacy', policyLabel('privacy')], ['terms', policyLabel('terms')]]]
     ];
-    footer.innerHTML = `<footer><div class="shell"><div class="footer-top"><div>${link('', '<span class="brand-name">CareDoDo.</span><span class="brand-sub">康都都</span>', 'brand')}<p>${esc(t('A little more company. A little help at home.', '多一份陪伴，也为日常搭一把手。'))}</p><p>${esc(scope())}</p><button id="footer-language" class="language-button" type="button">${t('中文', 'English')}</button></div><nav aria-label="${t('Footer navigation', '页尾导航')}">${groups.map(([title, items]) => `<div><h2>${esc(title)}</h2>${items.map(([path, label]) => link(path, esc(label))).join('')}</div>`).join('')}</nav></div><div class="footer-bottom"><span>CareDoDo × CareDoer</span><span>${esc(t('Non-medical support · Static planning preview', '非医疗生活支持 · 静态规划预览'))}</span><a href="assets/photos/CREDITS.md">${esc(t('Photography credits', '图片来源'))}</a><a href="${esc(data.careerSiteUrl)}" target="_blank" rel="noopener noreferrer">CareDoer ↗</a></div></div></footer>`;
+    const configWarning = window.CAREDODO_RUNTIME_CONFIG?.warning;
+    header.insertAdjacentHTML('afterbegin', configWarning ? `<div class="config-banner" role="status">${esc(t('Production settings are incomplete, so this site is in preview mode.', '生产配置不完整，本站已回退至预览模式。'))}</div>` : '');
+    footer.innerHTML = `<footer><div class="shell"><div class="footer-top"><div>${link('', '<span class="brand-name">CareDoDo.</span><span class="brand-sub">康都都</span>', 'brand')}<p>${esc(t('A little more company. A little help at home.', '多一份陪伴，也为日常搭一把手。'))}</p><p>${esc(scope())}</p><button id="footer-language" class="language-button" type="button">${t('中文', 'English')}</button></div><nav aria-label="${t('Footer navigation', '页尾导航')}">${groups.map(([title, items]) => `<div><h2>${esc(title)}</h2>${items.map(([path, label]) => link(path, esc(label))).join('')}</div>`).join('')}</nav></div><div class="footer-bottom"><span>CareDoDo × CareDoer</span><span>${esc(production() ? t('Non-medical support · Production', '非医疗生活支持 · 正式模式') : t('Non-medical support · Static planning preview', '非医疗生活支持 · 静态规划预览'))}</span><a href="assets/photos/CREDITS.md">${esc(t('Photography credits', '图片来源'))}</a><a href="${esc(data.careerSiteUrl)}" target="_blank" rel="noopener noreferrer">CareDoer ↗</a></div></div></footer>`;
     document.querySelector('.skip-link').textContent = t('Skip to content', '跳至正文');
     const switchLanguage = () => {
+      if (route === 'request' && document.querySelector('#demo-form [type=submit]:disabled')) return;
       if (!route) homeZip = document.getElementById('zip')?.value || '';
       window.location.hash = `#/${lang === 'en' ? 'zh' : 'en'}${route ? '/' + route : ''}${params.size ? '?' + params : ''}`; };
     document.getElementById('language-switch').addEventListener('click', switchLanguage);
@@ -152,6 +171,19 @@
       main.inert = open;
       footer.inert = open;
     };
+    const navigation = document.getElementById('primary-nav');
+    if (route === 'account') navigation.querySelector('.header-login').setAttribute('aria-current', 'page');
+    header.querySelector('.masthead').addEventListener('click', e => {
+      const item = e.target.closest('a');
+      if (item && item.hash === location.hash && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+        e.preventDefault();
+        setMenu(false);
+        main.focus({ preventScroll: true });
+        window.scrollTo(0, 0);
+      } else if (item && navigation.classList.contains('is-open')) {
+        setMenu(false);
+      }
+    });
     toggle.addEventListener('click', () => setMenu(toggle.getAttribute('aria-expanded') !== 'true'));
     toggle.addEventListener('keydown', event => { if (event.key === 'Escape') setMenu(false); });
     header.onkeydown = event => {
@@ -171,7 +203,7 @@
     [t('Can we discuss Chinese-language support?', '可以沟通中文服务需求吗？'), t('Yes. Include your language preference in the consultation. English, Chinese and other language needs are checked against actual staffing before confirmation.', '可以在咨询时填写语言偏好。英文、中文及其他语言需求均需结合实际人手核对确认。')],
     [t('How are CareDoers prepared and reviewed?', '康都人如何培训和核验？'), t('The planned path starts with CPR and role learning, then internal assessment and applicable HCO and HCA checks. Background-check scope and training hours are to be determined. A course alone does not authorize service.', '规划从 CPR 与岗位学习开始，再完成内部考核及适用的 HCO 与 HCA 核验。背景审核范围和培训小时数待定。完成课程不等于获准服务。')],
     [t('Can we request the same person regularly?', '可以申请固定同一位康都人吗？'), t('A consistent person is a priority preference for ongoing support. Specific staffing and times need operations confirmation; changes are discussed with the family.', '持续支持优先考虑固定人选。具体人员与时段需经运营确认，变更需与家庭沟通。')],
-    [t('Who can see visit summaries?', '哪些家属可以查看服务摘要？'), t('The recipient, booking contact and authorized family members are separate roles. Access is based on verified consent and permissions; account functions are not connected in this preview.', '服务对象、预约联系人与获授权家属为不同角色，访问需核验同意及权限。本预览尚未接通账号功能。')],
+    [t('Who can see visit summaries?', '哪些家属可以查看服务摘要？'), t('The recipient, booking contact and authorized family members are separate roles. Summary sharing is planned and will require verified consent. It is not available in your account yet.', '服务对象、预约联系人和获授权家属的权限各有不同。共享摘要需核验授权，账户暂未开放这一功能。')],
     [t('Does training guarantee a job?', '完成培训保证录用吗？'), t('No. Learning, credentials, employment review and task permissions are separate. Pay, fees and the employment model remain to be confirmed.', '不保证。学习、资格、录用审核与任务权限分别确认，薪资、费用与用工模式仍待定。')]
   ];
 
@@ -183,6 +215,11 @@
 
   function homePage() {
     meta(t('Support at home for you and your family', '为自己或家人找到居家支持'), t('Explore non-medical companionship, daily living assistance and light housekeeping. CareDoDo plans to start in the Bay Area and Los Angeles.', '了解老人陪伴、日常生活协助与适老化轻家务。CareDoDo 计划从湾区与洛杉矶开展非医疗居家支持。'));
+    const shortcuts = [
+      ['companion', t('Conversation and walks', '陪聊、散步、一起读书'), 'M6 8h13a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3h-7l-6 5v-5a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3Zm18 5h2a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3v4l-6-4h-5M8 14h1m3 0h1m3 0h1'],
+      ['assist', t('Meals and daily routines', '备餐、采购、日常起居'), 'M3 17h26c-2 7-6 10-13 10S5 24 3 17ZM11 28h10M10 13c-5-5 4-5 0-10m6 10c-5-5 4-5 0-10m6 10c-5-5 4-5 0-10'],
+      ['home', t('Laundry and light tidying', '洗衣、换床单、简单整理'), 'M3 15 16 4l13 11M7 13v14h18V13M13 27v-9h6v9']
+    ];
     const stories = [
       ['01', t('Company, on an ordinary afternoon.', '让普通的午后，多一点陪伴。'), t('A daughter who lives elsewhere wants more company for her father. They discuss Chinese-language conversation, a shared book and a walk on a familiar route; the handoff goes only to an authorized contact.', '女儿住在外地，希望父亲白天有人聊聊天。咨询时约定中文交流、一起读书或沿熟悉路线散步，并明确由哪位获授权联系人接收交接。'), 'companion'],
       ['02', t('A familiar routine, with a little help.', '熟悉的生活，有人搭一把手。'), t('An older adult wants to keep making simple meals at home. The family discusses an agreed shopping list and preparation tasks, confirms spending permission, and checks what can fit within Assist.', '长者希望继续在家准备简单餐食。家人先说明采购清单和备餐任务，确认支出授权，再与运营逐项核对 Assist 可以提供的支持。'), 'assist'],
@@ -192,8 +229,14 @@
       ['bay', 'NORTHERN CALIFORNIA', t('Bay Area', '湾区'), t('Silicon Valley & nearby neighborhoods', '硅谷与周边社区'), data.cities.filter(c => ['silicon-valley', 'bay-area'].includes(c.region))],
       ['la', 'SOUTHERN CALIFORNIA', t('Los Angeles', '洛杉矶'), t('Los Angeles & the San Gabriel Valley', '洛杉矶与圣盖博谷'), data.cities.filter(c => c.region === 'los-angeles-area')]
     ];
-    return `<section class="hero" aria-labelledby="home-heading"><div class="shell hero-layout"><div class="hero-copy"><p class="eyebrow">${esc(t('At home. In good company.', '在家，就有一份好陪伴。'))}</p><h1 id="home-heading">${t('A little help<br>at home.', '让家里的日常<br>多一点帮手。')}</h1><p class="lead">${esc(t('A conversation over tea. Help with a meal. A home put in order. Non-medical companionship and practical support for older adults, shaped around your family’s day.', '喝茶聊天，准备一餐，整理房间。为长者与家人提供非医疗陪伴和生活协助，从每天具体的小事开始。'))}</p>${zipForm(homeZip, true)}<div class="hero-actions">${link('request', esc(t('Let’s talk about your family', '聊聊家人的需要')) + ' →', 'text-link')}${link('services', esc(t('Explore our services', '了解三项服务')) + ' →', 'text-link')}</div><p class="hero-footnote">${esc(t('Planned for the Bay Area & Los Angeles. Availability and pricing to be confirmed.', '首发规划：湾区与洛杉矶。实际可用情况及费用待确认。'))}</p></div><figure class="hero-image">${photo('hero', '', true)}<figcaption><span>${t('THE EVERYDAY, TOGETHER', '一起，好好过日常')}</span><span>CareDoDo · California</span></figcaption></figure></div></section>
-    <div class="trust-strip shell"><span>Bay Area & Los Angeles</span><span>${esc(t('Non-medical home support', '非医疗居家支持'))}</span><span>${esc(t('CareDoer certification path · Planned', '康都人认证路径 · 规划中'))}</span><span>${esc(t('English & Chinese preferences', '可沟通中英双语需求'))}</span></div>
+    return `<section class="hero" aria-labelledby="home-heading"><div class="shell hero-layout"><div class="hero-copy"><p class="eyebrow">${esc(t('Non-medical home support', '非医疗居家支持'))}</p><h1 id="home-heading">${t('A little help.<br><em>Closer to home.</em>', '在熟悉的家，<br><em>多一份照应。</em>')}</h1><p class="lead">${esc(t('Someone to share a cup of tea, help prepare a meal or keep the house tidy. Find support that fits your family’s routine.', '陪长辈聊聊天，搭把手做顿饭，一起收拾屋子。从家人最需要的那件小事开始。'))}</p>${zipForm(homeZip)}<div class="hero-actions">${link('request', esc(t('Request support', '填写家庭需求')) + ' →', 'text-link')}${link('services', esc(t('Explore our services', '了解三项服务')) + ' →', 'text-link')}</div><p class="hero-footnote">${esc(t('Planned for the Bay Area and Los Angeles. Availability and fees to be confirmed.', '计划首发湾区与洛杉矶，服务范围和费用需另行确认。'))}</p></div><figure class="hero-image">${photo('hero', '', true)}<figcaption><span>${t('THE EVERYDAY, TOGETHER', '一起，好好过日常')}</span><span>CareDoDo · California</span></figcaption></figure></div></section>
+    <div class="service-shortcuts shell" role="group" aria-label="${t('Start a request by service', '按服务填写需求')}">
+      ${shortcuts.map(([id, caption, path]) => `<a href="${esc(url('request', {service:id}))}">
+        <svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>
+        <span><strong>${esc(local(serviceById(id).name))}</strong><span>${caption}</span></span>
+        <span class="shortcut-arrow" aria-hidden="true">↗</span>
+      </a>`).join('')}
+    </div>
     <section class="section home-support" aria-labelledby="home-support-title"><div class="shell"><div class="editorial-heading"><div><p class="eyebrow">${esc(t('A little help, every day', '日常里，搭一把手'))}</p><h2 id="home-support-title">${esc(t('Care begins with the everyday.', '照应，藏在日常的小事里。'))}</h2></div><p>${esc(t('Three starting points. We agree on the tasks and boundaries before discussing a match.', '从三项具体的支持开始。先说清楚做什么、不做什么，再沟通合适的人选。'))}</p></div>${editorialServices()}<div class="section-tail">${link('services', esc(t('All services & future categories', '全部服务与后续分类')) + ' →', 'text-link')}<span class="small">${esc(price())}</span></div></div></section>
     <section class="section white-section"><div class="shell">${sectionHead(t('How it works', '服务流程'), t('A conversation before a commitment.', '先沟通，再安心确认。'))}${processGrid()}${link('how', esc(t('Understand each step', '了解每一步')) + ' →', 'text-link')}</div></section>
     <section class="section"><div class="shell quality-layout"><figure class="quality-photo">${photo('portrait')}<figcaption>${esc(t('Stock photograph · Not a CareDoDo team endorsement', '素材照片 · 不代表 CareDoDo 在岗人员或代言'))}</figcaption></figure><div>${sectionHead(t('The people who show up', '来到您身边的人'), t('Preparation comes before the front door.', '走进家门前，先做好准备。'), t('CareDoer connects learning with reviewed service permissions. These are planned checks, not a claim that a team is already approved.', 'CareDoer 将学习与服务权限核验相衔接。以下为规划要求，不代表现有团队已经全部获准上岗。'))}<ol class="quality-steps"><li><span>01</span><div><h3>${esc(t('CPR → Role learning → Certificate', 'CPR → 岗位学习 → 内部证书'))}</h3><p>${esc(t('Required CPR, practical learning and internal assessment. Training hours: to be determined.', '必修 CPR、岗位实操学习与内部考核。培训小时数：待定。'))}</p></div></li><li><span>02</span><div><h3>${esc(t('Qualifications and background review', '资格与背景核验'))}</h3><p>${esc(t('Organization licensing and worker registration are separate. Applicable checks, scope and review cycle: to be confirmed.', '机构许可与人员注册分别核验。适用背景审核项目、范围与周期：待确认。'))}</p></div></li><li><span>03</span><div><h3>${esc(t('Authorized tasks & ongoing learning', '核准任务权限，持续学习'))}</h3><p>${esc(t('Operations reviews region, tasks and qualification validity. Family feedback informs learning and the next arrangement.', '运营核对地区、任务及资格有效期，家属反馈回到复训与后续安排。'))}</p></div></li></ol><div class="section-tail">${link('join/requirements', esc(t('Read the qualification pathway', '查看认证与上岗步骤')) + ' →', 'text-link')}${link('join/assessment', esc(t('Explore a care career', '探索康养职业')) + ' →', 'text-link')}</div></div></div></section>
@@ -214,24 +257,24 @@
     const place = city ? cityName(city) : t('Bay Area & Los Angeles', '湾区与洛杉矶');
     const coming = service.status === 'coming';
     const title = `${name} · ${place}`;
-    meta(title, t(`${name} in ${place}: ${local(service.summary)} ${coming ? 'Coming soon; interest only.' : 'Explore tasks, scope and consultation.'} Sample availability; price to be confirmed.`, `${place}${name}：${local(service.summary)}${coming ? '即将开放，仅登记意向。' : '了解任务、边界与咨询安排。'}区域状态仅为示例，价格待定。`));
+    meta(title, t(`${name} in ${place}: ${local(service.summary)} ${coming ? 'Future service.' : 'Explore tasks, scope and consultation.'} Sample availability; price to be confirmed.`, `${place}${name}：${local(service.summary)}${coming ? '暂未开放。' : '了解任务、边界与咨询安排。'}区域状态仅为示例，价格待定。`));
     const zip = selectedZip(city);
     const values = { service: service.id, zip };
     const cityInfo = city ? `${coverageNote()}${zip ? badge(zip, service) : ''}<p class="small section-note">${esc(t(`Sample ZIP codes: ${city.zips.join(', ')}. These are not the city's full postal coverage.`, `示例邮编：${city.zips.join('、')}，并非该城市的完整邮编范围。`))}</p>` : '';
     const core = coming ? `<div class="content-panel"><h2>${esc(t('Not open for matching yet', '暂未开放服务匹配'))}</h2><p>${esc(t('This is a future category. Tasks, provider requirements, coverage and launch dates have not been confirmed. Courses on CareDoer do not mean this service is available on CareDoDo.', '这是后续服务分类。任务、人员条件、开放地区与启用日期均待确认。CareDoer 有相关课程，不代表 CareDoDo 已可提供此项服务。'))}</p></div>` : `<div class="detail-grid"><article class="content-panel"><p class="eyebrow">${esc(t('What a visit can include', '典型服务任务'))}</p><h2>${esc(t('Practical, agreed tasks.', '先约定具体任务。'))}</h2>${list(local(service.tasks))}<h3>${esc(t('Who this is for', '适合哪些家庭'))}</h3><p>${esc(local(service.audience))}</p></article><article class="content-panel"><p class="eyebrow">${esc(t('Before matching', '匹配前确认'))}</p><h2>${esc(t('Details that matter.', '需要沟通的细节。'))}</h2>${list(local(service.confirm))}<h3>${esc(t('Frequency & duration', '频次与时长'))}</h3><p>${esc(local(service.frequency))}</p></article></div><aside class="boundary"><h2>${esc(t('Service boundary', '服务边界'))}</h2><p>${esc(local(service.boundary))}</p></aside>`;
     const localFaq = [
-      [t(`Is ${name.toLowerCase()} available in ${place}?`, `${place}可以预约${name}吗？`), coming ? t('This category is coming soon. You can only try an interest form; there is no live matching.', '本分类即将开放，目前只能体验意向登记，没有真实匹配。') : t(`This ${city ? 'city' : 'Bay Area and Los Angeles'} page demonstrates the service only. ${zip ? `The example status is “${local(data.availability[status(zip, service)])}”. ` : ''}Actual ZIP coverage, staff and times require operational confirmation.`, `本${city ? '城市' : '湾区与洛杉矶'}页面仅演示服务。${zip ? `示例状态为“${local(data.availability[status(zip, service)])}”。` : ''}实际邮编范围、人手和时段需由运营确认。`)],
+      [t(`Is ${name.toLowerCase()} available in ${place}?`, `${place}可以预约${name}吗？`), coming ? t('This category is coming soon. We are not taking requests for it yet.', '本分类尚未开放，目前不受理这项服务的需求。') : production() ? t('Please provide your ZIP code and the help you need. Staff must confirm coverage and availability.', '请提供邮编和所需帮助，具体覆盖范围和可用时段由工作人员确认。') : t(`This ${city ? 'city' : 'Bay Area and Los Angeles'} page demonstrates the service only. ${zip ? `The example status is “${local(data.availability[status(zip, service)])}”. ` : ''}Actual ZIP coverage, staff and times require operational confirmation.`, `本${city ? '城市' : '湾区与洛杉矶'}页面仅演示服务。${zip ? `示例状态为“${local(data.availability[status(zip, service)])}”。` : ''}实际邮编范围、人手和时段需由运营确认。`)],
       [t(`What does ${name.toLowerCase()} include?`, `${name}包含哪些内容？`), `${local(service.summary)} ${coming ? t('The final service scope is still to be confirmed.', '具体服务范围仍待确认。') : local(service.boundary)}`],
-      [t(`How much does ${name.toLowerCase()} cost in ${place}?`, `${place}${name}费用是多少？`), t('Price and minimum duration are to be confirmed. This preview offers consultation or interest registration only, with no payment.', '价格与最低时长待定。本预览仅演示咨询或意向登记，不提供付款。')],
-      [t('What happens after a request?', '提出需求后如何安排？'), t('In the planned process, operations reviews the tasks, checks permissions, proposes a person and asks both parties to confirm. Nothing is sent from this preview.', '按规划，运营确认任务并核对权限后推荐人选，由双方确认。本预览不会发送需求。')]
+      [t(`How much does ${name.toLowerCase()} cost in ${place}?`, `${place}${name}费用是多少？`), t('Price and minimum duration are to be confirmed. No payment is collected here.', '价格与最低时长待定。网站不收取费用。')],
+      [t('What happens after a request?', '提出需求后如何安排？'), followUp()]
     ];
     return `<section class="section shell service-detail"><nav class="breadcrumbs" aria-label="${t('Breadcrumb', '面包屑导航')}">${link('', esc(t('Home', '首页')))}<span aria-hidden="true">›</span>${link(city ? `cities/${city.id}` : 'services', esc(city ? cityName(city) : t('Services', '服务')))}<span aria-hidden="true">›</span><span>${esc(name)}</span></nav>${heading(service.product || t('Future category', '后续分类'),
-        city ? title : name, local(service.summary))}${cityInfo}${core}<div class="booking-strip"><div><b>${esc(price())}</b><p class="small">${esc(coming ? t('Future category · No live booking', '后续服务 · 暂不提供预约') : t('Task, time, person and terms must be confirmed before a visit.', '上门前需确认任务、时间、人选与条款。'))}</p></div>${button('request', coming ? t('Register interest', '登记意向') : t('Request a consultation', '预约咨询'), values)}</div>${city ? `<div class="section-tail">${link(`cities/${city.id}`, esc(t(`All support in ${cityName(city)}`, `查看${cityName(city)}全部服务`)) + ' →', 'text-link')}</div>` : `<div class="section-heading"><h2>${esc(t('Explore by city', '按城市了解服务'))}</h2><p class="small">${esc(t('City pages are coverage examples, not a service launch announcement.', '城市页面仅展示区域示例，不代表服务已经开放。'))}</p></div><div class="city-chips">${data.cities.map(c => link(`cities/${c.id}/${service.id}`, esc(cityName(c)), 'city-chip')).join('')}</div>`}</section>${faq(localFaq)}`;
+        city ? title : name, local(service.summary))}${cityInfo}${core}<div class="booking-strip"><div><b>${esc(price())}</b><p class="small">${esc(coming ? t('Future category · No live booking', '后续服务 · 暂不提供预约') : t('Task, time, person and terms must be confirmed before a visit.', '上门前需确认任务、时间、人选与条款。'))}</p></div>${coming ? button('services', t('Explore current services', '查看可咨询服务')) : button('request', t('Request a consultation', '预约咨询'), values)}</div>${city ? `<div class="section-tail">${link(`cities/${city.id}`, esc(t(`All support in ${cityName(city)}`, `查看${cityName(city)}全部服务`)) + ' →', 'text-link')}</div>` : `<div class="section-heading"><h2>${esc(t('Explore by city', '按城市了解服务'))}</h2><p class="small">${esc(t('City pages are coverage examples, not a service launch announcement.', '城市页面仅展示区域示例，不代表服务已经开放。'))}</p></div><div class="city-chips">${data.cities.map(c => link(`cities/${c.id}/${service.id}`, esc(cityName(c)), 'city-chip')).join('')}</div>`}</section>${faq(localFaq)}`;
   }
 
   function citiesPage() {
     meta(t('Service cities & ZIP code lookup', '服务城市与邮编查询'), t(`Explore ${data.cities.length} sample cities, including Bay Area and Los Angeles launch plans. ZIP codes and service availability are illustrative.`, `浏览 ${data.cities.length} 个样例城市，包括湾区与洛杉矶首发规划区。邮编及服务状态仅为示例。`));
-    return `<section class="section shell">${heading(t('Places & people', '城市与家庭'), t('Start with your neighborhood.', '从您所在的地区开始。'), t('Bay Area (Silicon Valley) and Los Angeles are planned in parallel. Other cities illustrate later expansion, subject to local readiness.', '湾区（硅谷）与洛杉矶并列为首发规划区。其他城市展示后续扩展结构，按本地运营条件逐步推进。'))}${coverageNote()}<div class="city-tools"><label class="field">${esc(t('Search city or sample ZIP', '搜索城市或示例邮编'))}<input type="search" id="city-search" name="citySearch" placeholder="${t('City name or ZIP code', '城市名称或邮编')}"></label><label class="field">${esc(t('Region', '地区'))}<select id="region-filter" name="region"><option value="all">${t('All sample cities', '全部样例城市')}</option>${data.regions.map(r => `<option value="${r.id}">${esc(local(r.name))}</option>`).join('')}</select></label><output id="city-count" aria-live="polite"></output></div><div class="city-grid" id="city-grid">${data.cities.map(c => `<article class="city-card" data-city="${c.id}"><p class="eyebrow">${c.state} · ${esc(data.regions.find(r => r.id === c.region)?.launch ? t('Planned launch area', '首发规划区') : t('Future coverage example', '后续区域示例'))}</p><h2>${link(`cities/${c.id}`, esc(cityName(c)))}</h2><p class="small">${esc(t('Sample ZIPs: ', '示例邮编：') + c.zips.join(', '))}</p>${link(`cities/${c.id}`, esc(t('Explore local services', '查看本地服务')) + ' →', 'text-link')}</article>`).join('')}</div><p id="city-empty" class="empty-state" hidden>${esc(t('No sample city found. Try another name or register interest for your ZIP code.', '未找到样例城市。可更换名称，或为您的邮编登记服务意向。'))} ${link('request', esc(t('Register interest', '登记意向')), 'text-link')}</p><div class="content-panel section-note"><h2>${esc(t('Have a different ZIP code?', '不在样例城市中？'))}</h2>${zipForm()}</div></section>${faq([[t('Does a listed city mean service is open?', '列出的城市都已开放服务吗？'), t('No. All listed coverage is illustrative. Matching is configured by ZIP code and service, and still requires staff and time confirmation.', '不是。所有区域均为示例，匹配需按邮编和服务配置，并确认实际人员与时段。')], [t('What if my ZIP code is not listed?', '我的邮编没有列出怎么办？'), t('You can try an interest registration. An unlisted ZIP code is not evidence that the entire city is unavailable.', '可以体验意向登记。邮编未列出不代表整个城市都无法提供服务。')]])}`;
+    return `<section class="section shell">${heading(t('Places & people', '城市与家庭'), t('Start with your neighborhood.', '从您所在的地区开始。'), t('Bay Area (Silicon Valley) and Los Angeles are planned in parallel. Other cities illustrate later expansion, subject to local readiness.', '湾区（硅谷）与洛杉矶并列为首发规划区。其他城市展示后续扩展结构，按本地运营条件逐步推进。'))}${coverageNote()}<div class="city-tools"><label class="field">${esc(t('Search city or sample ZIP', '搜索城市或示例邮编'))}<input type="search" id="city-search" name="citySearch" placeholder="${t('City name or ZIP code', '城市名称或邮编')}"></label><label class="field">${esc(t('Region', '地区'))}<select id="region-filter" name="region"><option value="all">${t('All sample cities', '全部样例城市')}</option>${data.regions.map(r => `<option value="${r.id}">${esc(local(r.name))}</option>`).join('')}</select></label><output id="city-count" aria-live="polite"></output></div><div class="city-grid" id="city-grid">${data.cities.map(c => `<article class="city-card" data-city="${c.id}"><p class="eyebrow">${c.state} · ${esc(data.regions.find(r => r.id === c.region)?.launch ? t('Planned launch area', '首发规划区') : t('Future coverage example', '后续区域示例'))}</p><h2>${link(`cities/${c.id}`, esc(cityName(c)))}</h2><p class="small">${esc(t('Sample ZIPs: ', '示例邮编：') + c.zips.join(', '))}</p>${link(`cities/${c.id}`, esc(t('Explore local services', '查看本地服务')) + ' →', 'text-link')}</article>`).join('')}</div><p id="city-empty" class="empty-state" hidden>${esc(production() ? t('No matching city. Ask us to check your ZIP code.', '没有匹配的城市。您可以提交邮编，请工作人员确认覆盖范围。') : t('No sample city found. Try another name or use the preview interest form (not sent).', '未找到样例城市。可更换名称，或使用预览意向表（不会提交）。'))} ${link('request', esc(production() ? t('Tell us what you need', '填写需求') : t('Preview interest form (not sent)', '预览意向表（不会提交）')), 'text-link')}</p><div class="content-panel section-note"><h2>${esc(t('Have a different ZIP code?', '不在样例城市中？'))}</h2>${zipForm()}</div></section>${faq([[t('Does a listed city mean service is open?', '列出的城市都已开放服务吗？'), t('No. All listed coverage is illustrative. Matching is configured by ZIP code and service, and still requires staff and time confirmation.', '不是。所有区域均为示例，匹配需按邮编和服务配置，并确认实际人员与时段。')], [t('What if my ZIP code is not listed?', '我的邮编没有列出怎么办？'), production() ? t('The list is illustrative. You can still submit your ZIP code for review.', '这里仅列出示例邮编，您仍可以提交需求，请工作人员核对。') : t('You can use the preview interest form; it is not sent. An unlisted ZIP code is not evidence that the entire city is unavailable.', '可使用预览意向表（不会提交）。邮编未列出不代表整个城市都无法提供服务。')]])}`;
   }
 
   function cityPage(city) {
@@ -243,21 +286,25 @@
     const zip = lookupZip;
     if (!/^[0-9]{5}$/.test(zip)) {
       meta(t('ZIP code lookup', '邮编查询'), t('Enter a ZIP code to see an illustrative coverage result. The value stays in memory only.', '输入邮编以查看示例覆盖结果；该值仅保存在内存中。'));
-      return `<section class="section shell narrow">${heading(t('ZIP code lookup', '邮编查询'), t('Check an example area.', '查询示例地区。'), t('Enter a five-digit US ZIP code. It will not be placed in the URL or saved persistently.', '请输入五位美国邮编。该值不会写入网址或持久保存。'))}<div class="content-panel">${zipForm()}</div></section>`;
+      return `<section class="section shell narrow">${heading(t('ZIP code lookup', '邮编查询'), production() ? t('Check your area', '查询服务范围') : t('Check an example area.', '查询示例地区。'), t('Enter a five-digit US ZIP code. It will not be placed in the URL or saved persistently.', '请输入五位美国邮编。该值不会写入网址或持久保存。'))}<div class="content-panel">${zipForm()}</div></section>`;
+    }
+    if (production()) {
+      meta(t(`ZIP code lookup ${zip}`, `邮编查询 ${zip}`), t('Check the currently configured service-area records. Unknown ZIPs are TBC.', '查看当前已配置的服务区域记录；未知邮编显示待确认。'));
+      return `<section class="section shell area-results">${heading(t('ZIP code lookup', '邮编查询'), `${zip}`, t('We check availability by service and ZIP code.', '不同服务的覆盖范围可能有所不同。'), false)}<div id="production-zip-result" class="empty-state" aria-live="polite">${esc(t('Checking configured service areas…', '正在查询已配置的服务区域…'))}</div><div class="content-panel section-note"><h2>${esc(t('Check another ZIP code', '查询其他邮编'))}</h2>${zipForm(zip)}</div></section>`;
     }
     const city = cityForZip(zip);
     meta(t(`Home support near ZIP ${zip}`, `邮编 ${zip} 的居家支持`), t(`Explore example service options for ZIP ${zip}${city ? ` in ${cityName(city)}` : ''}. All matching and availability require confirmation.`, `查看邮编 ${zip}${city ? `（${cityName(city)}）` : ''}的服务示例。匹配与实际可用情况均需确认。`));
-    return `<section class="section shell area-results">${heading(t('ZIP code lookup', '邮编查询'), city ? `${zip} · ${cityName(city)}` : t(`Let us know about ${zip}.`, `为邮编 ${zip} 登记需求。`), city ? t('Compare the sample status for each service. These are not live availability results.', '比较各项服务的示例状态，以下并非实时可用结果。') : t('This ZIP code is not in the sample list. You can try registering interest while local service conditions are assessed.', '该邮编不在样例列表中。您可以体验意向登记，实际服务条件需进一步评估。'), false)}${coverageNote()}${city ? servicesGrid(active(), city) : `<div class="content-panel"><h2>${esc(t('Interest registration', '服务意向登记'))}</h2><p>${esc(t('No service availability has been confirmed for this ZIP code in the preview.', '预览尚未确认该邮编的任何服务可用情况。'))}</p>${button('request', t('Register interest for this ZIP', '为此邮编登记意向'), { zip })}</div>`}<div class="content-panel section-note"><h2>${esc(t('Check another ZIP code', '查询其他邮编'))}</h2>${zipForm(zip)}</div></section>${faq([[t(`Is a visit confirmed for ${zip}?`, `邮编 ${zip} 已确认可上门吗？`), t('No. These are sample results. Even a “May request matching” status requires operations to confirm scope, available people and timing.', '没有。此处为示例结果，即使显示“可申请匹配”，仍需运营确认范围、可用人手和时间。')], ...commonFaq().slice(0, 1)])}`;
+    return `<section class="section shell area-results">${heading(t('ZIP code lookup', '邮编查询'), city ? `${zip} · ${cityName(city)}` : t(`Let us know about ${zip}.`, `为邮编 ${zip} 登记需求。`), city ? t('Compare the sample status for each service. These are not live availability results.', '比较各项服务的示例状态，以下并非实时可用结果。') : t('This ZIP is not in the demo data ≠ not served. Use the preview interest form (not sent) or contact 408-443-3055 / www.autocpr.org for next steps.', '不在演示数据中，不代表无法服务。可使用预览意向表（不会提交），或联系 408-443-3055 / www.autocpr.org 了解下一步。'), false)}${coverageNote()}${city ? servicesGrid(active(), city) : `<div class="content-panel"><h2>${esc(t('Not in the demo data ≠ not served', '不在演示数据中，不代表无法服务'))}</h2><p>${esc(t('This is a sample-data gap, not a coverage decision. Coverage is 待确认 / TBC. In this preview, no information is sent; use the contact details above for next steps.', '这是示例数据缺失，不是覆盖判断。服务范围待确认 / TBC。本预览不会发送信息；请使用上述联系方式了解下一步。'))}</p>${button('request', t('Preview interest form (not sent)', '预览意向表（不会提交）'), { zip })}</div>`}<div class="content-panel section-note"><h2>${esc(t('Check another ZIP code', '查询其他邮编'))}</h2>${zipForm(zip)}</div></section>${faq([[t(`Is a visit confirmed for ${zip}?`, `邮编 ${zip} 已确认可上门吗？`), t('No. These are sample results. Even a “May request matching” status requires operations to confirm scope, available people and timing.', '没有。此处为示例结果，即使显示“可申请匹配”，仍需运营确认范围、可用人手和时间。')], ...commonFaq().slice(0, 1)])}`;
   }
 
   function howPage() {
     meta(t('How matching & visits work', '匹配与上门服务如何运作'), t('From a ZIP code and family needs to human-reviewed matching, mutual confirmation, visits and feedback. Understand the CareDoDo pilot process.', '从邮编、家庭需求到人工审核匹配、双方确认、上门与反馈，了解 CareDoDo 试点流程。'));
-    return `<section class="section shell">${heading(t('How it works', '如何运作'), t('From a request to a shared plan.', '从提出需求，到共同确认安排。'), t('Pilot matching is confirmed by people. A submitted request is the start of a conversation.', '试点采用人工确认匹配。提出需求，是开始沟通的第一步。'))}${processGrid()}<div class="process-line">${esc(t('ZIP code → Service → Request → Operations review → Suggested match → Mutual confirmation → Visit → Feedback or rebooking', '输入邮编 → 选择服务 → 提交需求 → 运营确认任务 → 推荐人选 → 双方确认 → 上门服务 → 反馈或再次预约'))}</div><div class="detail-grid"><article class="content-panel"><h2>${esc(t('Before the visit', '上门之前'))}</h2><p>${esc(t('Operations checks the service entity, region, task permissions, qualifications, language, schedule and travel radius. Families review tasks, estimated duration, total cost and cancellation terms. The CareDoer also accepts the arrangement.', '运营核对服务主体、地区、任务权限、资格有效期、语言、时段与交通半径。家庭确认任务、预计时长、总费用和取消条款，CareDoer 同时确认接受安排。'))}</p></article><article class="content-panel"><h2>${esc(t('After the visit', '服务之后'))}</h2><p>${esc(t('The CareDoer records arrival and handoff. Families see the authorized summary and can request another visit, make suggestions, complain or commend specific service. If staffing changes, operations proposes a waitlist, reschedule or replacement for family confirmation.', 'CareDoer 提交到访与交接记录。家庭查看获准共享的摘要，可再次预约、提出建议、投诉或表彰。人员缺位时，运营提出候补、改期或改派方案，由家庭确认。'))}</p></article></div></section>${faq(commonFaq())}${cta()}`;
+    return `<section class="section shell">${heading(t('How it works', '如何运作'), t('From a request to a shared plan.', '从提出需求，到共同确认安排。'), t('Pilot matching is confirmed by people. A submitted request is the start of a conversation.', '试点采用人工确认匹配。提出需求，是开始沟通的第一步。'))}${processGrid()}<div class="process-line">${esc(t('ZIP code → Service → Request → Operations review → Suggested match → Mutual confirmation → Visit → Feedback or rebooking', '输入邮编 → 选择服务 → 提交需求 → 运营确认任务 → 推荐人选 → 双方确认 → 上门服务 → 反馈或再次预约'))}</div><div class="detail-grid"><article class="content-panel"><h2>${esc(t('Before the visit', '上门之前'))}</h2><p>${esc(t('Operations checks the service entity, region, task permissions, qualifications, language, schedule and travel radius. Families review tasks, estimated duration, total cost and cancellation terms. The CareDoer also accepts the arrangement.', '运营核对服务主体、地区、任务权限、资格有效期、语言、时段与交通半径。家庭确认任务、预计时长、总费用和取消条款，CareDoer 同时确认接受安排。'))}</p></article><article class="content-panel"><h2>${esc(t('After the visit', '服务之后'))}</h2><p>${esc(production() ? t('Visit notes and sharing with authorized relatives are planned. For now, your account shows the progress of requests you submit while signed in.', '到访记录和获授权的家属共享功能仍在规划中。现阶段，您可以在账户中查看登录后提交的需求进度。') : t('The CareDoer records arrival and handoff. Families see the authorized summary and can request another visit, make suggestions, complain or commend specific service. If staffing changes, operations proposes a waitlist, reschedule or replacement for family confirmation.', 'CareDoer 提交到访与交接记录。家庭查看获准共享的摘要，可再次预约、提出建议、投诉或表彰。人员缺位时，运营提出候补、改期或改派方案，由家庭确认。'))}</p></article></div></section>${faq(commonFaq())}${cta()}`;
   }
 
   function plansPage() {
     meta(t('Basic, Plus & Family service plans', 'Basic、Plus、Family 家庭服务计划'), t('Compare occasional, recurring and ongoing family support. Plan prices, minimum duration and cancellation rules are awaiting confirmation.', '比较按需预约、固定频次与持续服务场景。计划价格、最低时长及取消规则尚待确认。'));
-    return `<section class="section shell plans-page">${heading(t('Family service plans', '家庭服务计划'), t('A plan around your family’s routine.', '围绕家庭日常安排的服务计划。'), t('These are proposed use cases for Basic, Plus and Family. Details are discussed before any arrangement is confirmed.', '以下为 Basic、Plus、Family 的建议使用场景，具体安排需先沟通确认。'))}${plansGrid()}<aside class="boundary"><h2>${esc(t('Details still to be confirmed', '待确认的计划细则'))}</h2><p>${esc(t('Prices, minimum duration, plan entitlements, cancellation and refund rules will be published after confirmation. A regular CareDoer is a priority matching preference; specific people and times depend on operations confirmation.', '价格、最低时长、计划权益、取消与退款规则确认后发布。固定 CareDoer 是优先匹配安排，具体人选和时段以运营确认为准。'))}</p></aside></section>${faq([[t('Can I keep the same CareDoer?', '可以固定同一位 CareDoer 吗？'), t('Ongoing service prioritizes a consistent person, subject to future availability and confirmation. Operations discusses any changes with the family.', '持续服务优先安排固定人选，仍需确认未来可用时间；发生变更时由运营与家庭沟通。')], ...commonFaq().slice(2)])}`;
+    return `<section class="section shell plans-page">${heading(t('Family service plans', '家庭服务计划'), t('How often would help be useful?', '家里多久需要一次帮助？'), t('Choose a starting point. You can change your choice on the request form, with no commitment or payment.', '先选一个接近日常需要的计划，填写需求时还可以修改。咨询不会订购计划或扣费。'))}${plansGrid()}<aside class="boundary"><h2>${esc(t('Details still to be confirmed', '待确认的计划细则'))}</h2><p>${esc(t('Prices, minimum duration, plan entitlements, cancellation and refund rules will be published after confirmation. A regular CareDoer is a priority matching preference; specific people and times depend on operations confirmation.', '价格、最低时长、计划权益、取消与退款规则确认后发布。固定 CareDoer 是优先匹配安排，具体人选和时段以运营确认为准。'))}</p></aside></section>${faq([[t('Can I keep the same CareDoer?', '可以固定同一位 CareDoer 吗？'), t('Ongoing service prioritizes a consistent person, subject to future availability and confirmation. Operations discusses any changes with the family.', '持续服务优先安排固定人选，仍需确认未来可用时间；发生变更时由运营与家庭沟通。')], ...commonFaq().slice(2)])}`;
   }
 
   function safetyPage() {
@@ -268,7 +315,7 @@
       [t('What happens if permission expires?', '资格到期或权限暂停怎么办？'), t('New matching stops when qualifications expire or permissions are paused. Operations reviews existing arrangements. Matching and confirmation both recheck relevant permissions.', '资格到期或权限暂停时停止新匹配，已有预约交运营复核。推荐和确认预约时均需复核相关权限。')],
       [t('Who can see family information?', '谁能查看家庭信息？'), t('Access follows roles and family authorization. Detailed addresses, entry instructions and authorized contacts are completed at confirmation. Identity documents and background-check material stay in controlled review systems.', '访问按角色和家属授权开放。详细地址、进门指引与授权联系人在确认阶段补齐。身份证件与背景核验资料保留在受控审核后台。')]
     ];
-    return `<section class="section shell safety-page">${heading(t('Trust & safety', '信任与安全'), t('Clear responsibilities. Thoughtful care.', '明确责任，认真对待每次服务。'), t('The pilot is non-medical. Service scope, permissions and a clear route to help are part of confirming every visit.', '首期服务为非医疗支持。服务范围、人员权限与问题处理入口都是确认安排的一部分。'))}<div class="detail-grid">${points.map(([title, copy]) => `<article class="content-panel"><h2>${esc(title)}</h2><p>${esc(copy)}</p></article>`).join('')}</div><div class="section-heading future-heading"><h2>${esc(t('Feedback with a next step.', '反馈之后，有明确的下一步。'))}</h2><p class="muted">${esc(t('Planned official workflow; case submission and progress tracking are not connected in this preview.', '以下为规划中的官方流程；本预览尚未接通工单提交和进度查询。'))}</p></div><div class="feedback-list">${[[t('Suggestions & reviews', '评价与建议'), t('Linked to the order; customer support decides whether to reply or assign improvement work.', '关联订单，由客服判断是否回应或建立改进任务。')], [t('Complaints', '投诉'), t('A restricted case, a named owner, both parties’ accounts, a handling deadline, a conclusion and review.', '建立受限工单，指定负责人，核对双方说明，记录处理期限、结论与复核结果。')], [t('Safety incidents', '安全事件'), t('A dedicated reporting and escalation process, with operations reviewing future visits and permissions when necessary.', '进入专用上报与升级流程，必要时由运营复核后续预约与派单权限。')], [t('Commendations', '客户表彰'), t('Specific actions are verified and shared only as authorized. With permission, examples can inform recognition and learning on CareDoer.', '核实具体服务行为，并按授权范围共享。取得授权后，可进入 CareDoer 表彰与案例学习。')]].map(([title, copy]) => `<article><h3>${esc(title)}</h3><p>${esc(copy)}</p></article>`).join('')}</div><aside class="emergency"><h2>${esc(t('Immediate danger or a medical emergency?', '遇到即时危险或医疗紧急情况？'))}</h2><p>${esc(t('In the US, call 911. This preview form is not monitored and cannot handle emergencies. The official service incident channel and support hours are still to be confirmed.', '在美国请拨打 911。本预览表单无人监控，无法处理紧急情况。正式服务的事件上报渠道及客服时段仍待确认。'))}</p></aside><div class="section-tail">${link('contact', esc(t('Contact & feedback preview', '联系与反馈演示')) + ' →', 'text-link')}${link('privacy', esc(t('Privacy & family authorization', '隐私与家属授权')) + ' →', 'text-link')}</div></section>${faq([[t('Is training the same as permission to serve?', '完成培训就能接单吗？'), t('No. Course completion, internal skills certificates, applicable government qualifications and platform task permissions are separate. Matching requires the relevant review and authorization.', '不是。课程结业、内部技能证书、适用政府资格与平台任务权限分别核验。匹配前需完成相关审核与授权。')], ...commonFaq().slice(1, 3)])}`;
+    return `<section class="section shell safety-page">${heading(t('Trust & safety', '信任与安全'), t('Clear responsibilities. Thoughtful care.', '明确责任，认真对待每次服务。'), t('The pilot is non-medical. Service scope, permissions and a clear route to help are part of confirming every visit.', '首期服务为非医疗支持。服务范围、人员权限与问题处理入口都是确认安排的一部分。'))}<div class="detail-grid">${points.map(([title, copy]) => `<article class="content-panel"><h2>${esc(title)}</h2><p>${esc(copy)}</p></article>`).join('')}</div><div class="section-heading future-heading"><h2>${esc(t('Feedback with a next step.', '反馈之后，有明确的下一步。'))}</h2><p class="muted">${esc(t('These are planned steps. Online complaints and incident reports are not available yet.', '以下为规划中的反馈流程。在线投诉与事件上报暂未开放。'))}</p></div><div class="feedback-list">${[[t('Suggestions & reviews', '评价与建议'), t('Linked to the order; customer support decides whether to reply or assign improvement work.', '关联订单，由客服判断是否回应或建立改进任务。')], [t('Complaints', '投诉'), t('A restricted case, a named owner, both parties’ accounts, a handling deadline, a conclusion and review.', '建立受限工单，指定负责人，核对双方说明，记录处理期限、结论与复核结果。')], [t('Safety incidents', '安全事件'), t('A dedicated reporting and escalation process, with operations reviewing future visits and permissions when necessary.', '进入专用上报与升级流程，必要时由运营复核后续预约与派单权限。')], [t('Commendations', '客户表彰'), t('Specific actions are verified and shared only as authorized. With permission, examples can inform recognition and learning on CareDoer.', '核实具体服务行为，并按授权范围共享。取得授权后，可进入 CareDoer 表彰与案例学习。')]].map(([title, copy]) => `<article><h3>${esc(title)}</h3><p>${esc(copy)}</p></article>`).join('')}</div><aside class="emergency"><h2>${esc(t('Immediate danger or a medical emergency?', '遇到即时危险或医疗紧急情况？'))}</h2><p>${esc(t('In the US, call 911. This preview form is not monitored and cannot handle emergencies. The official service incident channel and support hours are still to be confirmed.', '在美国请拨打 911。本预览表单无人监控，无法处理紧急情况。正式服务的事件上报渠道及客服时段仍待确认。'))}</p></aside><div class="section-tail">${link('contact', esc(t('Contact & feedback preview', '联系与反馈演示')) + ' →', 'text-link')}${link('privacy', esc(t('Privacy & family authorization', '隐私与家属授权')) + ' →', 'text-link')}</div></section>${faq([[t('Is training the same as permission to serve?', '完成培训就能接单吗？'), t('No. Course completion, internal skills certificates, applicable government qualifications and platform task permissions are separate. Matching requires the relevant review and authorization.', '不是。课程结业、内部技能证书、适用政府资格与平台任务权限分别核验。匹配前需完成相关审核与授权。')], ...commonFaq().slice(1, 3)])}`;
   }
 
   function platformSection() {
@@ -303,7 +350,7 @@
 
   function assessmentPage() {
     meta(t('Local CareDoer career assessment', '康都人本地职业自评'), t('Ten questions produce local role recommendations and a CPR-first learning plan. No external submission or persistent storage.', '10 道问题在本地生成岗位建议与 CPR 必修学习路径，不外部提交或持久保存。'));
-    return `<section class="section shell assessment-page">${heading(t('Career exploration', '职业探索'), t('Find a direction to explore.', '找到值得了解的职业方向。'), t('Ten questions about your interests and preparation, not a hiring or validated aptitude test. Answers stay in memory and clear when you leave or reload.', '用 10 题了解兴趣和准备情况，不是录用判断或经过验证的能力测验。答案仅暂存在内存，离开或刷新即清除。'), false)}<form id="assessment-form" class="assessment-form" aria-describedby="assessment-progress" novalidate><div class="assessment-meta"><output id="assessment-progress" aria-live="polite"></output><span id="assessment-step-label"></span></div><div id="assessment-meter" class="assessment-track" role="progressbar" aria-label="${t('Questions answered', '已答题数')}" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0"><div id="assessment-fill"></div></div><p id="assessment-error" class="assessment-error" role="alert" hidden></p><div class="assessment-questions">${data.assessmentQuestions.map((q, i) => `<fieldset id="assessment-question-${i}" class="assessment-question" tabindex="-1" ${i === assessmentStep ? '' : 'hidden'}><legend><span class="question-number">${t('Question', '问题')} ${String(i + 1).padStart(2, '0')}</span>${esc(local(q.prompt))}</legend>${q.options.map(o => `<label class="assessment-option"><input type="radio" name="${q.id}" value="${o.id}" required ${assessmentAnswers[q.id] === o.id ? 'checked' : ''}><span>${esc(local(o.label))}</span></label>`).join('')}</fieldset>`).join('')}</div><div id="assessment-consent" class="assessment-consent" hidden><p class="collection-notice">${esc(t('Submitting uses your ten answer choices to calculate an on-page suggestion only. Nothing is sent or saved. ', '提交仅使用十道选择题答案在本页计算建议，不会发送或保存。'))}${link('privacy', esc(t('Privacy Notice', '隐私说明')), 'text-link')}</p><label class="check"><input type="checkbox" name="assessmentPrivacyConsent" required><span>${esc(t('I have read the Privacy Notice and consent to this in-memory preview calculation.', '我已阅读隐私说明，并同意本次仅在内存中的预览计算。'))}</span></label></div><div class="assessment-controls"><button id="assessment-back" class="button button-outline" type="button">← ${esc(t('Previous', '上一题'))}</button><button id="assessment-next" class="button button-primary" type="button">${esc(t('Next question', '下一题'))} →</button><button id="assessment-submit" class="button button-primary" type="submit">${esc(t('See roles & learning path', '查看岗位与学习路径'))} →</button><button class="assessment-reset text-link" type="reset">${esc(t('Clear & restart', '清空重测'))}</button></div></form><section id="assessment-result" class="assessment-result section-note" tabindex="-1" aria-label="${t('Assessment suggestions', '职业自评建议')}" ${assessmentComplete ? '' : 'hidden'}>${assessmentResult()}</section></section>${faq(careerFaq())}`;
+    return `<section class="section shell assessment-page">${heading(t('Career exploration', '职业探索'), t('Find a direction to explore.', '找到值得了解的职业方向。'), t('Ten questions about your interests and preparation, not a hiring or validated aptitude test. Answers stay in memory and clear when you leave or reload.', '用 10 题了解兴趣和准备情况，不是录用判断或经过验证的能力测验。答案仅暂存在内存，离开或刷新即清除。'), false)}<form id="assessment-form" class="assessment-form" aria-describedby="assessment-progress" novalidate><div class="assessment-meta"><output id="assessment-progress" aria-live="polite"></output><span id="assessment-step-label"></span></div><div id="assessment-meter" class="assessment-track" role="progressbar" aria-label="${t('Questions answered', '已答题数')}" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0"><div id="assessment-fill"></div></div><p id="assessment-error" class="assessment-error" role="alert" hidden></p><div class="assessment-questions">${data.assessmentQuestions.map((q, i) => `<fieldset id="assessment-question-${i}" class="assessment-question" tabindex="-1" ${i === assessmentStep ? '' : 'hidden'}><legend><span class="question-number">${t('Question', '问题')} ${String(i + 1).padStart(2, '0')}</span>${esc(local(q.prompt))}</legend>${q.options.map(o => `<label class="assessment-option"><input type="radio" name="${q.id}" value="${o.id}" required ${assessmentAnswers[q.id] === o.id ? 'checked' : ''}><span>${esc(local(o.label))}</span></label>`).join('')}</fieldset>`).join('')}</div><div id="assessment-consent" class="assessment-consent" hidden><p class="collection-notice">${esc(t('Submitting uses your ten answer choices to calculate an on-page suggestion only. Nothing is sent or saved. ', '提交仅使用十道选择题答案在本页计算建议，不会发送或保存。'))}${policyLink('privacy')}</p><label class="check"><input type="checkbox" name="assessmentPrivacyConsent" required><span>${esc(t('I have read the Privacy Policy and consent to this in-memory preview calculation.', '我已阅读隐私政策，并同意本次仅在内存中的预览计算。'))}</span></label></div><div class="assessment-controls"><button id="assessment-back" class="button button-outline" type="button">← ${esc(t('Previous', '上一题'))}</button><button id="assessment-next" class="button button-primary" type="button">${esc(t('Next question', '下一题'))} →</button><button id="assessment-submit" class="button button-primary" type="submit">${esc(t('See roles & learning path', '查看岗位与学习路径'))} →</button><button class="assessment-reset text-link" type="reset">${esc(t('Clear & restart', '清空重测'))}</button></div></form><section id="assessment-result" class="assessment-result section-note" tabindex="-1" aria-label="${t('Assessment suggestions', '职业自评建议')}" ${assessmentComplete ? '' : 'hidden'}>${assessmentResult()}</section></section>${faq(careerFaq())}`;
   }
 
   function requirementsPage() {
@@ -326,39 +373,103 @@
     return `<section class="section shell">${heading(t('About CareDoDo', '关于康都都'), t('Home support, built around people’s growth.', '以人的成长，支持家庭的日常。'), local(data.positioning))}<div class="detail-grid"><article class="content-panel"><h2>${esc(t('Two sides, developing together', '家庭与康都人同步推进'))}</h2><p>${esc(t('CareDoer develops learners into role-ready candidates; CareDoDo coordinates approved family services. Existing CPR learners are the starting community. Further learning and family rebooking support a continuing service cycle; work and revenue are not guaranteed.', 'CareDoer 培养具备岗位准备的学员，CareDoDo 协调获准家庭服务。以现有 CPR 学员为起点，通过持续学习和家庭复购形成业务闭环；不承诺就业或收益。'))}</p></article><article class="content-panel"><h2>${esc(t('Start locally, expand in stages', '从首发区出发，逐步扩展'))}</h2><p>${esc(t('Bay Area (Silicon Valley) and Los Angeles are the planned launch areas. The long-term ambition is to reach US cities with populations above 5,000, subject to local readiness. The sample directory is not a nationwide service announcement.', '湾区（硅谷）与洛杉矶并列为首发规划区。长期目标是逐步覆盖美国人口超过 5,000 的城市，并按本地条件推进。样例目录不代表已提供全国服务。'))}</p></article></div></section>${platformSection()}${faq(commonFaq().slice(0, 3))}`;
   }
 
+  const policies = () => production() ? window.CarePolicies.intake : window.CarePolicies.preview;
+  const policyLabel = key => local(policies()[key].title) + (policies().effectiveOn ? '' : t(' · Draft', ' · 草稿'));
+  // Open documents separately so a reader can return to an unfinished form.
+  function policyLink(kind) {
+    const title = local(policies()[kind].title);
+    return `<a class="text-link" href="${url(kind)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(title)}${t(' (new tab)', '（在新标签页打开）')}">${esc(title)} <span aria-hidden="true">↗</span></a>`;
+  }
+
+  function policyLinks() {
+    return `<span class="policy-links">${policyLink('privacy')}${policyLink('terms')}</span>`;
+  }
+
   function policyPage(kind) {
-    const privacy = kind === 'privacy';
-    const title = privacy ? t('Privacy Notice', '隐私说明') : t('Pricing, cancellation & terms', '费用、取消与条款');
-    meta(title, privacy ? t('Read the draft Privacy Notice for this public preview: fields, browser memory, payment boundaries and future privacy rights.', '阅读本公开预览的隐私说明草稿：收集字段、浏览器内存、付款边界及未来隐私权利。') : t('CareDoDo prices, minimum duration, cancellation and refund rules are to be confirmed. There are no payments or binding bookings in this preview.', 'CareDoDo 价格、最低时长、取消与退款规则待确认。本预览没有付款或具有约束力的预约。'));
-    const privacyContent = `<p class="eyebrow">${esc(t('Draft — pending legal review', '草稿，待法务审核'))}</p><h2>${esc(t('What this draft covers', '本草稿适用范围'))}</h2><p>${esc(t('This notice applies to the public CareDoDo preview only. It is not a final live-service privacy policy. Privacy contacts, retention periods and the final legal terms are TBC.', '本说明仅适用于 CareDoDo 公开预览，不是正式服务隐私政策。隐私联系人、保存期限及最终法律条款均待确认。'))}</p><h3>${esc(t('What is collected and why', '收集什么、为什么收集'))}</h3><ul class="clean-list"><li>${esc(t('Consultation request: booking contact name and email; relationship to the person needing support; chosen service; ZIP code; optional preferred date/time, frequency, optional language, plan, task/preferences, and optional family-access preference.', '需求登记：预约联系人姓名和邮箱；与服务对象的关系；所选服务；邮编；可选的首选日期/时段、频次、可选语言、计划、任务/偏好及可选的家属访问偏好。'))}</li><li>${esc(t('Contact form: inquiry type, optional organization, booking contact name and email, and message.', '联系表单：咨询类型、可选机构名称、预约联系人姓名和邮箱及留言。'))}</li><li>${esc(t('ZIP lookup: a five-digit ZIP code, used only to show an illustrative coverage result in this page. Career self-assessment: ten answer choices, used only to calculate a page-local suggestion.', '邮编查询：五位邮编，仅用于在本页展示示例覆盖结果。职业自评：十道选择题答案，仅用于在本页计算建议。'))}</li></ul><p class="sensitive-warning">${esc(t('Do not enter a Social Security number, ID number, card number, password, date of birth, health or medical information, full address, entry code, or other sensitive information.', '请勿输入社会安全号码、身份证件号、银行卡号、密码、出生日期、健康或医疗信息、完整住址、门禁密码或其他敏感信息。'))}</p><h3>${esc(t('Public preview, browser memory and retention', '公开预览、浏览器内存与保存'))}</h3><p>${esc(t('This public preview is configured so forms do not send data: preview mode is enabled and its submission endpoint is empty. CareDoDo does not use localStorage, cookies or other persistent browser storage. The ZIP lookup and self-assessment answers stay in memory only and are cleared when the page reloads; assessment answers also clear when leaving that page. Draft retention for a live service: TBC.', '本公开预览已配置为表单不发送数据：使用 preview 模式且提交端点为空。CareDoDo 不使用 localStorage、Cookie 或其他持久浏览器存储。邮编查询和职业自评答案仅在内存中保存，刷新页面即清除；离开职业自评页面也会清除答案。正式服务的数据保存期限：待确认。'))}</p><h3>${esc(t('Sharing, tracking and payments', '共享、追踪与付款'))}</h3><p>${esc(t('We do not sell or share preview entries. This preview uses no trackers, analytics tools or cookies. Payments happen only on ALLCPR’s official Enrollware page; this site never collects card numbers.', '本站不出售或共享预览输入内容；不使用追踪器、分析工具或 Cookie。付款仅在 ALLCPR 官方 Enrollware 页面完成；本站绝不收集银行卡号。'))}</p><h3>${esc(t('Access, deletion and California rights', '访问、删除及加州权利'))}</h3><p>${esc(t('Once live, requests to access or delete personal information should be sent to: TBC. California residents may have rights under CCPA/CPRA, including rights to know, access, delete, correct, and limit certain sharing where applicable. Applicability and request process: pending legal review.', '正式上线后，如需访问或删除个人信息，请联系：待确认。加州居民在适用情况下可能享有 CCPA/CPRA 下的知情、访问、删除、更正及限制特定共享等权利。具体适用性和申请流程：待法务确认。'))}</p>`;
-    return `<section class="section shell narrow">${heading(t('Before an arrangement', '服务确认之前'), title, privacy ? t('Draft — pending legal review.', '草稿，待法务审核。') : t('This is a preview explanation of the V1.3 plan. Final policies have not been published.', '此页说明 V1.3 中的规划安排，正式政策尚未发布。'))}<article class="content-panel">${privacy ? privacyContent : `<h2>${esc(price())}</h2><p>${esc(t('No hourly rate, subscription price or minimum visit duration has been confirmed. Basic, Plus and Family describe proposed usage patterns only.', '尚未确认小时单价、订阅价格或最低服务时长。Basic、Plus、Family 仅描述建议使用场景。'))}</p><h3>${esc(t('Before confirming any paid service', '确认付费服务之前'))}</h3><p>${esc(t('Families must see the actual service entity, tasks, estimated duration, total cost and cancellation terms. Payment, billing and refunds belong to a later implementation phase and require separate acceptance.', '家庭需先看到实际服务主体、任务、预计时长、总费用与取消条款。支付、账单和退款属于后续实施阶段，需另行验收。'))}</p><h3>${esc(t('Changes and cancellations', '改期与取消'))}</h3><p>${esc(t('Deadlines, charges, cancellation procedures and refund timeframes have not been published. Consult operations once official contact channels are confirmed. The preview cannot create, change or cancel a real appointment.', '改期与取消期限、费用、操作方式及退款时效尚未发布。正式渠道确认后需向运营咨询。本预览不能创建、更改或取消真实预约。'))}</p>`}</article></section>${faq(commonFaq().slice(2))}`;
+    // Reviewing the proposed documents must never switch the backend or forms to live mode.
+    const canReview = !production() && !!window.CarePolicies.intake;
+    const reviewing = canReview && params.get('edition') === 'full';
+    const edition = reviewing ? window.CarePolicies.intake : policies();
+    const { effectiveOn, draftDate, version, contact } = edition;
+    const policy = edition[kind];
+    const title = local(policy.title);
+    const lead = local(policy.lead);
+    const date = effectiveOn || draftDate;
+    const status = effectiveOn ? t('Effective', '生效日期') : t('Draft · Pending legal review', '审阅稿 · 待法务审核');
+    const demo = window.CareBackend?.isDemo;
+    const testOnly = window.CareIntake?.enabled?.();
+    const modeNote = demo
+      ? t('Local demonstration. This draft describes the proposed live service. Sample entries stay in this tab and reset on reload.', '本机演示仅使用示例资料，刷新后重置。下文供审阅，说明正式网站拟采用的规则。')
+      : testOnly ? t('Local test. The test form stores sample entries in the local test database.', '本机联调使用测试库，测试表单会在本机保存示例资料。') : '';
+    const contactTitle = kind === 'privacy' ? t('Privacy requests', '隐私请求') : t('Inquiries and complaints', '咨询与投诉');
+    meta(title, `${status} · ${date} · ${lead}`);
+    return `<article class="shell policy-page">
+      <nav aria-label="${t('Site policies', '网站政策')}">
+        ${['privacy', 'terms'].map(key => `<a href="${url(key, reviewing ? { edition: 'full' } : {})}"${key === kind ? ' aria-current="page"' : ''}>${esc(local(edition[key].title))}</a>`).join('')}
+      </nav>
+      <p class="policy-status">${status} <time datetime="${date}">${date}</time><span>${t('Version', '版本')} ${esc(version)}</span></p>
+      <h1>${esc(title)}</h1>
+      ${canReview ? `<p class="edition-switch">${reviewing
+        ? t('Proposed live service only. This demo does not accept requests or payments.', '以下为正式服务拟采用的条款，尚未生效。本站仅作演示，不接收真实需求或付款。')
+        : t('These provisions cover the public demo.', '此版本适用于当前公开演示站。')}
+        <a href="${url(kind, reviewing ? {} : { edition: 'full' })}">${reviewing
+          ? t('View the demo version', '查看演示站版本')
+          : t('Read the full draft for the proposed service', '查看正式服务完整审阅稿')} →</a></p>` : ''}
+      <p class="policy-lead">${esc(lead)}</p>
+      ${modeNote ? `<p class="policy-preview">${esc(modeNote)}</p>` : ''}
+      ${policy.sections.map(({title, body}, i) => `<section>
+        <span aria-hidden="true">${String(i + 1).padStart(2, '0')}</span>
+        <div><h2>${esc(local(title))}</h2><p>${esc(local(body))}</p></div>
+      </section>`).join('')}
+      ${!production() && !reviewing && kind === 'privacy' ? `<p class="policy-contact"><a target="_blank" rel="noopener noreferrer" href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">${t('GitHub Privacy Statement', 'GitHub 隐私声明')} ↗</a></p>` : ''}
+      ${contact ? `<p class="policy-contact"><strong>${contactTitle}</strong> <a href="mailto:${esc(contact)}">${esc(contact)}</a></p>` :
+        (production() || reviewing) ? `<p class="policy-contact"><strong>${contactTitle}</strong> · ${t('Public contact pending confirmation. Demo forms do not deliver messages.', '对外受理渠道待确认。演示联系表单不会发送消息。')}</p>` : ''}
+    </article>`;
   }
 
   function accountPage() {
+    if (production()) {
+      meta(t('Account', '账户'), t('Sign in to manage your profile and submitted requests.', '登录以管理个人资料和已提交需求。'));
+      return `<section class="section shell narrow"><div id="account-production" aria-live="polite"><p class="notice">${esc(t('Loading secure account…', '正在加载安全账户…'))}</p></div></section>`;
+    }
     meta(t('Family & service workspaces · Planned', '家庭与服务工作台 · 规划中'), t('Account and workspace functions are planned for later phases. This preview does not create accounts, bookings, bills or service records.', '账号与工作台属于后续建设阶段。本预览不创建账号、预约、账单或服务记录。'));
-    return `<section class="section shell">${heading(t('Workspaces · Planned', '工作台 · 规划中'), t('Your next steps, in one place.', '把下一步安排放在一起。'), t('Login and private records are not connected in this preview. You can explore the planned roles below or try the consultation form.', '本预览尚未接通登录与私有记录。以下展示规划中的角色职责，您也可以体验咨询表单。'))}<div class="detail-grid"><article class="content-panel"><h2>${esc(t('Family workspace', '家庭工作台'))}</h2>${list([t('Review and confirm appointments and changes', '查看并确认预约、改期与变更'), t('View authorized visit and handoff summaries', '查看获授权的到访与交接摘要'), t('Rebook, view bills, give feedback or complain', '再次预约、查看账单、评价或投诉')])}</article><article class="content-panel"><h2>${esc(t('CareDoer service workspace', 'CareDoer 服务工作台'))}</h2>${list([t('Accept arrangements within approved permissions', '在已获准权限内接受服务安排'), t('Read tasks, record visits and complete handoffs', '查看任务、记录到访并完成交接'), t('Report incidents through official channels', '通过官方渠道上报异常')])}${link('join', esc(t('Career-site entry', '职业辅站入口')) + ' →', 'text-link')}</article></div><div class="section-tail">${button('request', t('Try a consultation request', '体验咨询登记'))}</div></section>${faq([[t('Can I log in or see records now?', '现在可以登录或查看记录吗？'), t('No. Shared accounts and role-based access are planned for later phases. No private records are included in this preview.', '暂不可以。共用账号与角色权限属于后续阶段，本预览不包含任何私有记录。')]])}`;
+    return `<section class="section shell">${heading(t('Workspace · Planned', '工作台 · 规划中'), t('Login is not available in this demo.', '此演示站暂不提供登录。'), t('This preview does not create accounts, bookings, bills or private records. The workspace below is a planning outline only.', '本预览不会创建账户、预约、账单或私有记录；以下仅为规划说明。'))}<div class="detail-grid"><article class="content-panel"><h2>${esc(t('Family workspace', '家庭工作台'))}</h2>${list([t('Review and confirm appointments and changes', '查看并确认预约、改期与变更'), t('View authorized visit and handoff summaries', '查看获授权的到访与交接摘要'), t('Rebook, view bills, give feedback or complain', '再次预约、查看账单、评价或投诉')])}</article><article class="content-panel"><h2>${esc(t('CareDoer service workspace', 'CareDoer 服务工作台'))}</h2>${list([t('Accept arrangements within approved permissions', '在已获准权限内接受服务安排'), t('Read tasks, record visits and complete handoffs', '查看任务、记录到访并完成交接'), t('Report incidents through official channels', '通过官方渠道上报异常')])}${link('join', esc(t('Career-site entry', '职业辅站入口')) + ' →', 'text-link')}</article></div><div class="section-tail">${button('request', t('Try the preview interest form (not sent)', '预览意向表（不会提交）'))}</div></section>${faq([[t('Can I log in or see records now?', '现在可以登录或查看记录吗？'), t('No. Login is not available in this demo and no private records are included.', '不可以。此演示站不提供登录，也不包含私有记录。')]])}`;
   }
 
   function field(id, label, input, full = false) {
-    const warning = /<(input|textarea)\b/.test(input) ? `<p class="sensitive-warning">${esc(t('Do not enter medical, health or other sensitive information.', '请勿输入医疗、健康或其他敏感信息。'))}</p>` : '';
+    const warning = !(production() && route === 'request') && /<(input|textarea)\b/.test(input) ? `<p class="sensitive-warning">${esc(t('Do not enter medical, health or other sensitive information.', '请勿输入医疗、健康或其他敏感信息。'))}</p>` : '';
     return `<label class="field ${full ? 'full-width' : ''}" for="${id}">${esc(label)}${input}${warning}</label>`;
   }
   function requestPage(contact = false) {
+    const liveIntake = production() && !contact;
     const chosen = serviceById(params.get('service'));
-    const rawZip = params.get('zip') || lookupZip || '';
-    const zip = /^[0-9]{5}$/.test(rawZip) ? rawZip : '';
+    const rawZip = lookupZip;
+    const zip = normalizeZip(rawZip);
     const plan = data.plans.find(p => p.id === params.get('plan'));
-    const title = contact ? t('Contact & partnerships', '联系与机构合作') : t('Tell us what your family needs.', '告诉我们家庭需要哪些支持。');
-    meta(title, contact ? t('Try a local contact, partnership or feedback form. Official support contacts and hours are pending; no messages are sent.', '体验联系、合作或反馈的本地表单。正式客服渠道与时段待确认，不会发送消息。') : t('Try a local CareDoDo consultation or interest form: tasks, ZIP code, timing, frequency, language and separate family roles. No request is sent.', '体验 CareDoDo 本地咨询与意向登记：任务、邮编、时段、频次、语言及不同家庭角色。不发送真实需求。'));
+    const title = contact ? t('Contact & partnerships', '联系与机构合作') : t('How can we help?', '家里需要哪些帮助？');
+    meta(title, liveIntake ? t('Submit your household support needs for review.', '提交家庭需求，供工作人员跟进。') : contact ? t('Try a local contact, partnership or feedback form. Official support contacts and hours are pending; no messages are sent.', '体验联系、合作或反馈的本地表单。正式客服渠道与时段待确认，不会发送消息。') : t('Try a local CareDoDo consultation or interest form: tasks, ZIP code, timing, frequency, language and separate family roles. No request is sent.', '体验 CareDoDo 本地咨询与意向登记：任务、邮编、时段、频次、语言及不同家庭角色。不发送真实需求。'));
     const serviceOptions = data.services.filter(s => ['companion', 'assist', 'home'].includes(s.id)).map(s => `<option value="${s.id}" ${chosen?.id === s.id ? 'selected' : ''}>${esc(local(s.name))}${s.status === 'coming' ? ' — ' + t('Coming soon · Register interest', '即将开放，先登记意向') : ''}</option>`).join('');
     const contactFields = `${field('contact-name', t('Booking contact name', '预约联系人姓名'), '<input id="contact-name" name="contactName" autocomplete="off" maxlength="80" required>')}${field('contact-email', t('Contact email', '联系邮箱'), '<input id="contact-email" name="email" type="email" autocomplete="off" maxlength="160" placeholder="demo@example.com" required>')}`;
     const familyFields = `<fieldset class="full-width"><legend>${esc(t('Who is the support for?', '服务对象是谁？'))}</legend><div class="form-grid">${field('relationship', t('I am requesting for', '我为谁提出需求'), `<select id="relationship" name="relationship"><option value="self">${t('Myself', '自己')}</option><option value="parent">${t('A parent', '父母')}</option><option value="family">${t('Another family member', '其他家人')}</option><option value="authorized">${t('Someone I am authorized to assist', '获授权协助的对象')}</option></select>`)}</div></fieldset>`;
-    const requestFields = `${familyFields}${field('service', t('Service', '服务项目'), `<select id="service" name="service" required><option value="">${t('Choose a service', '请选择服务')}</option>${serviceOptions}</select>`)}${field('request-zip', t('Service ZIP code', '服务地址邮编'), `<input id="request-zip" name="zip" type="text" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" value="${esc(zip)}" required aria-describedby="request-scope">`)}<p id="request-scope" class="small full-width"></p>${field('preferred-time', t('Preferred date and time — optional', '首选日期和时段——选填'), `<input id="preferred-time" name="preferredTime" maxlength="160" placeholder="${t('e.g. weekday afternoons; to be discussed', '例如：工作日下午，具体待沟通')}" aria-describedby="preferred-time-warning">` + '<p class="sensitive-warning" id="preferred-time-warning">${esc(t(\'Do not enter medical, health or other sensitive information.\', \'请勿输入医疗、健康或其他敏感信息。\'))}</p>' + ``)}${field('frequency', t('Preferred frequency', '希望的服务频次'), `<select id="frequency" name="frequency"><option value="discuss">${t('Discuss with operations', '与运营沟通')}</option><option value="once">${t('Occasional visits', '按需单次')}</option><option value="regular">${t('Regular visits', '固定频次')}</option><option value="ongoing">${t('Ongoing support', '持续服务')}</option></select>`)}${field('preferred-language', t('Language preference — optional', '语言偏好——选填'), `<input id="preferred-language" name="language" maxlength="100" placeholder="${t('e.g. English, Mandarin or another language', '例如：英语、普通话或其他语言')}">`)}${field('plan', t('Plan to discuss', '希望咨询的计划'), `<select id="plan" name="plan"><option value="">${t('Not sure yet', '暂不确定')}</option>${data.plans.map(p => `<option value="${p.id}" ${plan?.id === p.id ? 'selected' : ''}>${p.name} — ${esc(local(p.title))}</option>`).join('')}</select>`)}${field('tasks', t('Tasks and preferences', '任务与偏好'), `<textarea id="tasks" name="tasks" rows="4" maxlength="1500" required placeholder="${t('Use an example task list. Do not include a street address, entry code, medical records or other sensitive information.', '请填写示例任务，不要输入详细地址、门禁密码、病历或其他敏感信息。')}"></textarea>` + '<p class="sensitive-warning">${esc(t(\'Do not enter medical, health or other sensitive information.\', \'请勿输入医疗、健康或其他敏感信息。\'))}</p>', true)}${contactFields}<fieldset class="full-width"><legend>${esc(t('Family access — optional future request', '家属访问——可选的后续授权需求'))}</legend><p class="small">${esc(t('Only a preference is recorded now. Do not provide an authorized contact’s details. Identity, consent and access will be verified in a later phase.', '当前仅记录咨询偏好，不收集授权联系人的资料。身份、同意及访问权限在后续阶段核验。'))}</p><label class="check"><input type="checkbox" id="family-access" name="familyAccess"><span>${esc(t('I would like to discuss authorized family access to service summaries.', '我希望咨询家属获授权查看服务摘要的安排。'))}</span></label></fieldset>`;
+    const planField = field('plan', t('Plan to discuss', '希望咨询的计划'), `<select id="plan" name="plan"><option value="">${t('Not sure yet', '暂不确定')}</option>${data.plans.map(p => `<option value="${p.id}" ${plan?.id === p.id ? 'selected' : ''}>${p.name} — ${esc(local(p.title))}</option>`).join('')}</select>`);
+    const requestFields = `${familyFields}${field('service', t('Service', '服务项目'), `<select id="service" name="service" required><option value="">${t('Choose a service', '请选择服务')}</option>${serviceOptions}</select>`)}${field('request-zip', t('Service ZIP code', '服务地址邮编'), `<input id="request-zip" name="zip" type="text" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" value="${esc(zip)}" required aria-describedby="request-scope">`)}<p id="request-scope" class="small full-width"></p>${field('preferred-time', t('Preferred date and time — optional', '首选日期和时段——选填'), `<input id="preferred-time" name="preferredTime" maxlength="160" placeholder="${t('e.g. weekday afternoons; to be discussed', '例如：工作日下午，具体待沟通')}" aria-describedby="preferred-time-warning">` + '<p class="sensitive-warning" id="preferred-time-warning">${esc(t(\'Do not enter medical, health or other sensitive information.\', \'请勿输入医疗、健康或其他敏感信息。\'))}</p>' + ``)}${field('frequency', t('Preferred frequency', '希望的服务频次'), `<select id="frequency" name="frequency"><option value="discuss">${t('Discuss with operations', '与运营沟通')}</option><option value="once">${t('Occasional visits', '按需单次')}</option><option value="regular">${t('Regular visits', '固定频次')}</option><option value="ongoing">${t('Ongoing support', '持续服务')}</option></select>`)}${field('preferred-language', t('Preferred language (optional)', '偏好语言（选填）'), `<input id="preferred-language" name="language" maxlength="100" placeholder="${t('e.g. English, Mandarin or another language', '例如：英语、普通话或其他语言')}">`)}${planField}${field('tasks', t('Tasks and preferences', '任务与偏好'), `<textarea id="tasks" name="tasks" rows="4" maxlength="1500" required placeholder="${t('Use an example task list. Do not include a street address, entry code, medical records or other sensitive information.', '请填写示例任务，不要输入详细地址、门禁密码、病历或其他敏感信息。')}"></textarea>` + '<p class="sensitive-warning">${esc(t(\'Do not enter medical, health or other sensitive information.\', \'请勿输入医疗、健康或其他敏感信息。\'))}</p>', true)}${contactFields}<fieldset class="full-width"><legend>${esc(t('Family access — optional future request', '家属访问——可选的后续授权需求'))}</legend><p class="small">${esc(t('Only a preference is recorded now. Do not provide an authorized contact’s details. Identity, consent and access will be verified in a later phase.', '当前仅记录咨询偏好，不收集授权联系人的资料。身份、同意及访问权限在后续阶段核验。'))}</p><label class="check"><input type="checkbox" id="family-access" name="familyAccess"><span>${esc(t('I would like to discuss authorized family access to service summaries.', '我希望咨询家属获授权查看服务摘要的安排。'))}</span></label></fieldset>`;
+    const productionRequestFields = `${field('service', t('Service', '服务项目'), `<select id="service" name="service" required><option value="">${t('Choose a service', '请选择服务')}</option>${serviceOptions}</select>`)}${field('request-zip', t('Service ZIP code', '服务地址邮编'), `<input id="request-zip" name="zip" type="text" inputmode="numeric" pattern="[0-9]{5}(-[0-9]{4})?" maxlength="10" value="${esc(zip)}" required aria-describedby="request-scope">`)}<p id="request-scope" class="small full-width"></p>${field('preferred-language', t('Preferred language (optional)', '偏好语言（选填）'), `<input id="preferred-language" name="language" maxlength="100" placeholder="${t('e.g. Mandarin', '例如：普通话')}">`)}${planField}${field('contact-email', t('Email (optional)', '联系邮箱（选填）'), '<input id="contact-email" name="email" type="email" autocomplete="email" maxlength="160">')}${field('contact-phone', t('Phone (optional)', '联系电话（选填）'), '<input id="contact-phone" name="phone" type="tel" autocomplete="tel" maxlength="40">')}${field('tasks', t('What would help? (optional)', '简要需求（选填）'), `<textarea id="tasks" name="tasks" rows="4" maxlength="1000" placeholder="${t('For example, someone to share an afternoon walk twice a week.', '例如，每周两个下午，希望有人陪长辈在附近散步。')}"></textarea>`, true)}`;
     const inquiryFields = `${field('inquiry-type', t('Inquiry type', '咨询类型'), `<select id="inquiry-type" name="type"><option value="general">${t('General question', '一般咨询')}</option><option value="partnership">${t('Organization or partnership', '机构合作')}</option><option value="suggestion">${t('Suggestions and feedback', '评价与建议')}</option><option value="complaint">${t('Complaint workflow demo', '投诉流程演示')}</option><option value="commendation">${t('Commendation', '客户表彰')}</option></select>`)}${field('organization', t('Organization — optional', '机构名称——选填'), '<input id="organization" name="organization" maxlength="120">')}${contactFields}${field('inquiry', t('Your message — sample information only', '留言——仅使用示例资料'), '<textarea id="inquiry" name="message" rows="5" maxlength="1500" required></textarea>' + '<p class="sensitive-warning">${esc(t(\'Do not enter medical, health or other sensitive information.\', \'请勿输入医疗、健康或其他敏感信息。\'))}</p>', true)}`;
-    const collectionNotice = contact
+    const localTest = !contact && window.CareIntake?.enabled();
+    const collectionNotice = localTest ? t('Only fictional details belong in this local test database.', '本机测试库仅用于保存虚构资料。')
+      : window.CareBackend?.isDemo && liveIntake ? t('Use sample information only. This demo resets on reload.', '请只用示例资料，刷新后重置。')
+      : liveIntake
+      ? t('We save the service, ZIP, acknowledgment, any optional details and follow-up history in Supabase to review this request and contact you. Signed-in requests link to your account. Omit names of recipients, addresses, health and payment details.',
+          '我们通过 Supabase 保存服务、邮编、确认记录、选填资料及跟进记录，用于审核与联系。登录提交会关联账号。请勿填写服务对象姓名、地址、病情或付款资料。')
+      : contact
       ? t('At submission this form collects inquiry type, optional organization, contact name, email, message and consent for a preview confirmation. The public preview sends and saves nothing.', '提交时，此表单会收集咨询类型、可选机构名称、联系人姓名、邮箱、留言及预览确认同意。公开预览不会发送或保存这些内容。')
       : t('At submission this form collects contact name, email, relationship, service, ZIP code, optional timing and language, frequency, plan, tasks, family-access preference and consent. The public preview sends and saves nothing.', '提交时，此表单会收集联系人姓名、邮箱、关系、服务、邮编、可选时段和语言、频次、计划、任务、家属访问偏好及同意状态。公开预览不会发送或保存这些内容。');
-    return `<section class="section shell request-page">${heading(contact ? t('Contact and partnerships', '联系与机构合作') : t('Consultation', '需求登记'), title, contact ? t('Official support contacts, response times and partnership details are awaiting confirmation. This form demonstrates the intended entry point.', '正式客服联系方式、回复时效与合作安排待确认，此表单用于演示入口。') : t('Start with tasks, ZIP code and preferences. Detailed addresses and entry instructions belong to the later confirmation step.', '先说明任务、邮编与偏好。详细地址与进门指引在后续确认阶段补齐。'), false)}<div class="request-layout"><div class="content-panel"><p class="notice" id="form-demo-note">${esc(t('Static preview: use sample names and demo@example.com; nothing is sent or saved. In local integration mode, a notice above explains test storage. No visit or support case is created.', '静态预览：请使用示例姓名和 demo@example.com，信息不发送、不保存。本机联调时，上方会说明测试存储。不会预约上门或创建客服工单。'))}</p><form id="demo-form" class="form-grid" autocomplete="off" aria-describedby="form-demo-note">${contact ? inquiryFields : requestFields}<label class="check full-width"><input type="checkbox" name="demoAcknowledged" required><span>${esc(t('I understand this is a local preview, use sample information, and consent to this preview processing as described in the Privacy Notice.', '我了解这是本地预览、使用示例资料，并同意按隐私说明所述进行本次预览处理。'))} ${link('privacy', esc(t('Privacy Notice', '隐私说明')), 'text-link')}</span></label><p class="collection-notice full-width">${esc(collectionNotice)} ${link('privacy', esc(t('Privacy Notice', '隐私说明')), 'text-link')}</p><div class="full-width actions"><button class="button button-primary" type="submit">${esc(t('Preview confirmation', '预览登记确认'))}<span aria-hidden="true">→</span></button><button class="button button-outline" type="reset">${esc(t('Clear form', '清空表单'))}</button></div><p id="form-result" class="form-result full-width" role="status" tabindex="-1" hidden></p></form></div><aside class="request-aside"><h2>${esc(contact ? t('A clear route to follow-up', '明确后续处理路径') : t('What comes next', '接下来如何安排'))}</h2>${list(contact ? [t('Official requests would receive a responsible owner and next step.', '正式反馈需明确负责人和下一步。'), t('Complaints and safety incidents use restricted official workflows.', '投诉与安全事件使用受限的官方流程。'), t('Public commendations require verification and authorization.', '公开表彰需核实并取得授权。')] : [t('Operations reviews the task list and service scope.', '运营确认任务清单与服务范围。'), t('Relevant staff permissions and available times are checked.', '核对人员权限及可用时段。'), t('Both parties confirm tasks, total cost and terms before a visit.', '上门前双方确认任务、总费用与条款。')])}<p class="price">${esc(price())}</p><p class="small">${esc(t('Preview requests have no follow-up owner and cannot be tracked.', '预览登记没有实际跟进负责人，也无法查询进度。'))}</p>${contact ? `<div class="emergency"><h3>${esc(t('Emergency?', '紧急情况？'))}</h3><p>${esc(t('In the US call 911 for immediate danger or medical emergencies. This form is not monitored.', '在美国遇即时危险或医疗紧急情况请拨打 911。此表单无人监控。'))}</p></div>` : link('privacy', esc(t('Privacy Notice', '隐私说明')) + ' →', 'text-link')}</aside></div></section>${faq(commonFaq().slice(2))}`;
+    const note = liveIntake ? t('Select a service, enter a ZIP code and check the acknowledgment. Leave an email or phone number if you want a reply.', '请选择服务、填写邮编并勾选确认。如需回复，请留下邮箱或电话。') : t('Static preview: use sample names and demo@example.com; nothing is sent or saved. No visit or support case is created.', '静态预览：请使用示例姓名和 demo@example.com，信息不发送、不保存。不会预约上门或创建客服工单。');
+    const consent = liveIntake && !window.CareBackend?.isDemo
+      ? t('I agree to the processing of this request as described in the Privacy Policy. If acting for someone else, I have permission to do so.', '我同意按隐私政策处理本次需求。如代他人填写，我已获得相应授权。')
+      : localTest ? t('I agree to save sample details in the local test database.', '我同意将示例资料保存至本机测试库。')
+      : t('I am using sample details and understand this demonstration sends no request.', '我使用的是示例资料，了解此次演示不会发送真实需求。');
+    return `<section class="section shell request-page">${heading(contact ? t('Contact and partnerships', '联系与机构合作') : t('Consultation', '需求登记'), title, contact ? t('Official support contacts, response times and partnership details are awaiting confirmation. This form demonstrates the intended entry point.', '正式客服联系方式、回复时效与合作安排待确认，此表单用于演示入口。') : t('Tell us a little about your day. Submitting a request does not book a visit.', '先聊聊日常需要。提交后还需确认服务安排，不会直接预约或扣费。'), false)}${contact && production() ? `<div class="contact-redirect"><strong>${t('Looking for help at home?', '想为家人咨询服务？')}</strong>${button('request', t('Submit a request', '填写家庭需求'))}</div>` : ''}<div class="request-layout"><div class="content-panel"><p class="notice" id="form-demo-note">${esc(note)}</p><form id="demo-form" class="form-grid" autocomplete="off" aria-describedby="form-demo-note"><p class="collection-notice full-width">${esc(collectionNotice)}${policyLinks()}</p>${contact ? inquiryFields : liveIntake ? productionRequestFields : requestFields}<label class="check full-width"><input type="checkbox" name="demoAcknowledged" required><span>${esc(consent)}${liveIntake ? `<small class="notice-version">${esc(policyLabel('privacy'))} · ${esc(policies().version)}</small>` : ''}</span></label><div class="full-width actions"><button class="button button-primary" type="submit">${esc(liveIntake ? t('Submit request', '提交需求') : t('Preview interest form (not sent)', '预览意向表（不会提交）'))}<span aria-hidden="true">→</span></button><button class="button button-outline" type="reset">${esc(t('Clear form', '清空表单'))}</button></div><p id="form-result" class="form-result full-width" role="status" tabindex="-1" hidden></p></form></div><aside class="request-aside">${liveIntake ? photo('interior') : ''}<h2>${esc(contact ? t('A clear route to follow-up', '明确后续处理路径') : t('What comes next', '接下来如何安排'))}</h2>${list(contact ? [t('Official requests would receive a responsible owner and next step.', '正式反馈需明确负责人和下一步。'), t('Complaints and safety incidents use restricted official workflows.', '投诉与安全事件使用受限的官方流程。'), t('Public commendations require verification and authorization.', '公开表彰需核实并取得授权。')] : [t('Operations reviews the task list and service scope.', '运营确认任务清单与服务范围。'), t('Relevant staff permissions and available times are checked.', '核对人员权限及可用时段。'), t('Both parties confirm tasks, total cost and terms before a visit.', '上门前双方确认任务、总费用与条款。')])}<p class="price">${esc(price())}</p><p class="small">${liveIntake ? t('Only requests submitted while signed in can be tracked online. ', '只有登录后提交的需求才能在线查看进度。') + link('account', t('My account', '我的账户'), 'text-link') : t('Preview requests have no follow-up owner and cannot be tracked.', '预览登记没有实际跟进负责人，也无法查询进度。')}</p>${contact ? `<div class="emergency"><h3>${esc(t('Emergency?', '紧急情况？'))}</h3><p>${esc(t('In the US call 911 for immediate danger or medical emergencies. This form is not monitored.', '在美国遇即时危险或医疗紧急情况请拨打 911。此表单无人监控。'))}</p></div>` : link('privacy', esc(t('Privacy Policy', '隐私政策')) + ' →', 'text-link')}</aside></div></section>${faq(commonFaq().slice(2))}`;
   }
 
   function notFound() {
@@ -366,7 +477,208 @@
     return `<section class="section shell narrow">${heading('404', t('We couldn’t find that page.', '未找到此页面。'), t('Try the service list or city directory to continue.', '可从服务目录或城市列表继续浏览。'))}<div class="actions">${button('services', t('Browse services', '浏览服务'))}${button('cities', t('Browse cities', '浏览城市'), {}, true)}</div></section>${faq(commonFaq().slice(0, 2))}`;
   }
 
+  async function renderProductionZip() {
+    const target = document.getElementById('production-zip-result');
+    if (!target) return;
+    try {
+      const rows = await window.CareBackend.lookupServiceAreas(lookupZip);
+      if (!rows.length) {
+        target.innerHTML = `<h2>${t('Coverage still needs confirmation', '这个地区的服务范围还需确认')}</h2>
+          <p>${t('Tell us what would help. We’ll carry your ZIP over to the request form.', '您可以先告诉我们需要哪些帮助。我们会把邮编带到需求表里，不用再填一次。')}</p>
+          ${button('request', t('Tell us what you need', '填写需求'))}`;
+        return;
+      }
+      const labels = { active: t('Open', '已开放'), paused: t('Paused', '暂停中'), pilot: t('Pilot', '试点中') };
+      const unknown = t('To be confirmed', '待确认');
+      target.innerHTML = `<h2>${t('Services in this ZIP code', '此邮编的服务情况')}</h2>
+        <ul class="clean-list">${rows.map(row => {
+          const name = local(serviceById(row.service)?.name) || row.service || unknown;
+          return `<li>${esc([row.city, name, Object.hasOwn(labels, row.status) ? labels[row.status] : unknown, row.effective_date].filter(Boolean).join(' · '))}</li>`;
+        }).join('')}</ul><p>${t('Staff still need to confirm availability and pricing.', '具体可用时段和价格仍需工作人员确认。')}</p>
+        ${button('request', t('Tell us what you need', '填写需求'))}`;
+    } catch (_) {
+      target.innerHTML = `<p>${t('Coverage lookup is unavailable. You can still request a check.', '暂时无法查询覆盖范围，您仍可以提交需求，请工作人员确认。')}</p>${button('request', t('Tell us what you need', '填写需求'))}`;
+    }
+  }
+
+  function addReference(container, reference) {
+    const code = document.createElement('b');
+    code.textContent = '#' + reference;
+    const copy = document.createElement('button');
+    copy.type = 'button';
+    copy.className = 'copy-reference';
+    copy.setAttribute('aria-live', 'polite');
+    const caption = t('Copy ID', '复制编号');
+    copy.textContent = caption;
+    let reset;
+    copy.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(code.textContent);
+        copy.textContent = t('Copied', '已复制');
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents(code);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        copy.textContent = t('Copy selected ID manually', '请手动复制选中的编号');
+      }
+      clearTimeout(reset);
+      reset = setTimeout(() => { copy.textContent = caption; }, 3500);
+    });
+    container.append(t('Request ID ', '需求编号 '), code, copy);
+  }
+  const requestTitle = row => `${local(serviceById(row.service)?.name) || row.service || '—'} · ${row.zip}`;
+  const requestDate = date => new Date(date).toLocaleString(lang === 'zh' ? 'zh-CN' : 'en-US', {dateStyle:'medium', timeStyle:'short'});
+  async function renderProductionAccount() {
+    const target = document.getElementById('account-production');
+    if (!target) return;
+    try {
+      const session = await window.CareBackend.getSession();
+      if (!target.isConnected) return;
+      if (!session) {
+        target.innerHTML = `<div class="auth-layout">
+          ${photo('tea', 'auth-photo', true)}
+          <div class="auth-panel">
+            <p class="eyebrow">${t('Your CareDoDo account', '我的 CareDoDo')}</p>
+            <h1>${t('Welcome back', '欢迎回来')}</h1>
+            <p class="auth-intro">${t('Sign in to submit a request and check its progress.', '登录后，您可以提交家庭需求，随时查看进度。')}</p>
+            <p class="auth-privacy">${t('Supabase verifies your email and manages sign-in. We store your account role and profile. Sign out on shared devices.', 'Supabase 负责邮箱验证和登录。我们保存账号角色和个人资料。请在共用设备上及时退出。')}${policyLinks()}</p>
+            <form id="login-form">
+              <div class="auth-modes">
+                <button type="button" name="signin" aria-pressed="true">${t('Sign in', '登录')}</button>
+                <button type="button" name="create" aria-pressed="false">${t('Create account', '注册新账户')}</button>
+              </div>
+              <label class="field" for="login-email">${t('Email', '邮箱')}
+                <input id="login-email" name="email" type="email" autocomplete="username" placeholder="name@example.com" required>
+              </label>
+              <label class="field" for="login-password">${t('Password', '密码')}
+                <input id="login-password" name="password" type="password" minlength="8" autocomplete="current-password" placeholder="${t('At least 8 characters', '至少 8 个字符')}">
+              </label>
+              <label class="field" for="requested-role" hidden>${t('I’m joining as', '选择账户类型')}
+                <select id="requested-role" name="role"><option value="family">${t('Family', '家庭')}</option><option value="caredoer">CareDoer</option></select>
+              </label>
+              <button class="button button-primary" name="method" value="password" type="submit">${t('Sign in', '登录')}</button>
+              <button class="button button-outline" name="method" value="magic" type="submit">${t('Email me a sign-in link', '用邮件链接登录')}</button>
+              <p id="login-result" class="form-result" hidden role="status"></p>
+            </form>
+
+          </div>
+        </div>`;
+        const form = target.querySelector('#login-form');
+        const result = form.querySelector('#login-result');
+        let creating = false;
+        const setMode = create => {
+          creating = create;
+          result.hidden = true;
+          form.elements.signin.setAttribute('aria-pressed', String(!create));
+          form.elements.create.setAttribute('aria-pressed', String(create));
+          form.elements.namedItem('role').closest('label').hidden = !create;
+          form.elements.password.autocomplete = create ? 'new-password' : 'current-password';
+          target.querySelector('h1').textContent = create ? t('Create an account', '创建账户') : t('Welcome back', '欢迎回来');
+          target.querySelector('.auth-intro').textContent = create
+            ? t('Choose your account type. We’ll email a confirmation link.', '选择账户类型，注册后请查收验证邮件。')
+            : t('Sign in to submit a request and check its progress.', '登录后，您可以提交家庭需求，随时查看进度。');
+          form.querySelector('[value=password]').textContent = create ? t('Create account', '注册') : t('Sign in', '登录');
+          form.querySelector('[value=magic]').textContent = create ? t('Register with email only', '只用邮件链接注册') : t('Email me a sign-in link', '用邮件链接登录');
+        };
+        form.elements.signin.addEventListener('click', () => setMode(false));
+        form.elements.create.addEventListener('click', () => setMode(true));
+        form.querySelector('[value=magic]').formNoValidate = true;
+        form.addEventListener('submit', async event => {
+          event.preventDefault();
+          const fields = form.elements;
+          const magic = event.submitter?.value === 'magic';
+          if (form.ariaBusy === 'true' || !(magic ? fields.email.reportValidity() : form.reportValidity())) return;
+          const buttons = form.querySelectorAll('button');
+          form.ariaBusy = 'true';
+          buttons.forEach(b => b.disabled = true);
+          result.hidden = true;
+          try {
+            sessionStorage.setItem('caredodo-auth-language', lang);
+            const email = fields.email.value.trim();
+            const role = creating ? fields.namedItem('role').value : 'family';
+            if (magic) {
+              await window.CareBackend.signInWithMagicLink(email, role, creating);
+              fields.password.value = '';
+              result.textContent = t('Check your email for a sign-in link.', '请查收邮件，点击链接登录。');
+            } else {
+              if (!fields.password.value) throw new Error(t('Enter at least 8 characters.', '请输入至少 8 个字符的密码。'));
+              const auth = await window.CareBackend.signInWithPassword(email, fields.password.value, role, creating);
+              fields.password.value = '';
+              if (auth.session) {
+                if (target.isConnected) await renderProductionAccount();
+                return;
+              }
+              setMode(false);
+              result.textContent = t('Check your email to confirm your account, then sign in.', '请查收验证邮件，确认账户后登录。');
+            }
+          } catch (error) {
+            result.textContent = error.code === 'invalid_credentials'
+              ? t('Check your email and password, or sign in by email link.', '请核对邮箱和密码，或使用邮件链接登录。')
+              : error.code === 'email_not_confirmed' ? t('Confirm your email before signing in.', '请先点击邮件中的验证链接。')
+              : error.status === 429 && (magic || creating)
+                ? t('Email requests are temporarily limited. Check your inbox first, or try again later. If you already have a password, you can sign in with it.', '验证邮件发送受限，请先检查收件箱或稍后再试。已设置密码的用户也可以用密码登录。')
+              : error.status === 429 ? t('Please wait before trying again.', '操作频繁，请稍后再试。')
+              : error.message || t('Login failed. Try again.', '登录失败，请重试。');
+          } finally {
+            form.ariaBusy = 'false';
+            buttons.forEach(b => b.disabled = false);
+            result.hidden = false;
+          }
+        });
+        return;
+      }
+      const profile = await window.CareBackend.getProfile();
+      if (!target.isConnected) return;
+      const admin = ['staff', 'admin'].includes(profile?.role);
+      const roles = { family:t('Family','家庭'), staff:t('Staff','运营人员'), admin:t('Administrator','管理员'), caredoer:'CareDoer' };
+      target.innerHTML = `<div class="account-heading"><div>
+        <p class="eyebrow">${admin ? t('CareDoDo operations', '运营工作台') : t('My CareDoDo', '我的账户')}</p>
+        <h1>${esc(profile.display_name || t('Welcome back', '欢迎回来'))}</h1>
+        <p class="small">${esc(session.user.email)} · ${esc(roles[profile.role])}</p>
+        </div><div class="actions">${button('request',t('New request','提交新需求'))}
+        <button id="sign-out" class="button button-outline" type="button">${t('Sign out', '退出登录')}</button></div></div>
+        <p id="account-result" role="status" hidden></p>
+        ${admin ? '<section id="admin-view" class="inbox"></section>' : ''}
+        <section id="my-requests" class="inbox"></section>
+        <details class="profile-settings"><summary>${t('Profile and language', '个人资料与语言偏好')}</summary>
+          <form id="profile-form" class="form-grid">
+            <label class="field">${t('Display name', '显示名称')}<input name="display_name" maxlength="80" value="${esc(profile.display_name || '')}"></label>
+            <label class="field">${t('Preferred language', '偏好语言')}<select name="preferred_language">
+              <option value="">${t('No preference', '暂无偏好')}</option>
+              <option value="en" ${profile.preferred_language === 'en' ? 'selected' : ''}>English</option>
+              <option value="zh" ${profile.preferred_language === 'zh' ? 'selected' : ''}>中文</option>
+            </select></label>
+            <div class="actions full-width"><button class="button button-primary" type="submit">${t('Save profile', '保存资料')}</button></div>
+            <p id="profile-result" class="form-result full-width" hidden role="status"></p>
+          </form>
+        </details>`;
+      const common = { t, esc, addReference, accountId: session.user.id, label: requestTitle, date: requestDate,
+        services: Object.fromEntries(['companion', 'assist', 'home'].map(id => [id, local(serviceById(id).name)])) };
+      if (admin) window.mountRequests(target.querySelector('#admin-view'), { ...common, staff: true });
+      window.mountRequests(target.querySelector('#my-requests'), { ...common, staff: false });
+      document.getElementById('profile-form').addEventListener('submit', async event => { event.preventDefault(); const r = document.getElementById('profile-result'); try { await window.CareBackend.updateProfile(Object.fromEntries(new FormData(event.currentTarget))); target.querySelector('h1').textContent = target.querySelector('[name=display_name]').value.trim() || t('Welcome back', '欢迎回来'); r.textContent = t('Profile saved.', '资料已保存。'); } catch (error) { r.textContent = error.message; } r.hidden = false; });
+      target.querySelector('#sign-out').addEventListener('click', async event => {
+        const button = event.currentTarget;
+        const result = target.querySelector('#account-result');
+        button.disabled = true;
+        result.hidden = false;
+        result.textContent = t('Signing out…', '正在退出…');
+        try {
+          await window.CareBackend.signOut();
+          if (target.isConnected) render();
+        } catch (_) {
+          button.disabled = false;
+          result.textContent = t('Sign-out failed. Please try again.', '退出失败，请重试。');
+        }
+      });
+    } catch (error) { target.textContent = `${t('Account unavailable:', '账户暂不可用：')} ${error.message || t('TBC', '待确认')}`; }
+  }
+
   function bindPage() {
+    if (production() && route === 'areas') renderProductionZip();
+    if (production() && route === 'account') renderProductionAccount();
     const assessment = document.getElementById('assessment-form');
     if (assessment) {
       const result = document.getElementById('assessment-result');
@@ -422,7 +734,7 @@
         }
         if (!assessment.elements.assessmentPrivacyConsent.checked) {
           const error = document.getElementById('assessment-error');
-          error.textContent = t('Please confirm the Privacy Notice to see your result.', '请确认隐私说明后查看结果。');
+          error.textContent = t('Please confirm the Privacy Policy to see your result.', '请确认隐私政策后查看结果。');
           error.hidden = false;
           assessment.elements.assessmentPrivacyConsent.focus();
           return;
@@ -447,17 +759,34 @@
       showStep();
       progress();
     }
+    if (!route) {
+      // Carry the current input only in memory, including when skipping lookup.
+      document.querySelectorAll('a[href^="#/' + lang + '/request"]').forEach(anchor => {
+        anchor.addEventListener('click', () => {
+          homeZip = document.getElementById('zip')?.value || '';
+          lookupZip = normalizeZip(homeZip);
+        });
+      });
+    }
     document.getElementById('zip-form')?.addEventListener('submit', event => {
       event.preventDefault();
-      const zip = new FormData(event.currentTarget).get('zip').trim();
-      if (!/^[0-9]{5}$/.test(zip)) return;
+      const zip = normalizeZip(new FormData(event.currentTarget).get('zip'));
+      if (!zip) return;
       if (!route) homeZip = zip;
       lookupZip = zip;
-      window.location.hash = url('areas');
+      if (route === 'areas') render(true);
+      else window.location.hash = url('areas');
     });
+    document.querySelectorAll('[data-try-zip]').forEach(button => button.addEventListener('click', () => {
+      const form = button.closest('form'); const input = form?.elements.zip;
+      if (input) { input.value = button.dataset.tryZip; input.focus(); }
+    }));
     const search = document.getElementById('city-search');
     if (search) {
       const region = document.getElementById('region-filter');
+      search.closest('section').addEventListener('click', event => {
+        if (event.target.closest('a')) lookupZip = normalizeZip(search.value);
+      });
       const filter = () => {
         const query = search.value.trim().toLocaleLowerCase();
         let count = 0;
@@ -478,6 +807,54 @@
     if (!form) return;
     const result = document.getElementById('form-result');
     const familyAccess = document.getElementById('family-access');
+    let identity;
+    function showReceipt({ service, zip, planName, linked, canReply, reference }) {
+      form.classList.add('submitted');
+      document.getElementById('form-demo-note').hidden = true;
+      const summary = [local(serviceById(service).name), zip, planName].filter(Boolean).join(' · ');
+      result.innerHTML = `<strong>${t('Request submitted', '需求已提交')}</strong><span>${esc(summary)}</span>`;
+      if (linked && reference) {
+        const ref = document.createElement('div');
+        ref.className = 'receipt-reference';
+        addReference(ref, reference);
+        result.append(ref);
+      }
+      result.append(t('We still need to confirm availability and timing. No visit has been booked.', '服务范围和时间仍需确认，目前尚未预约上门。'));
+      if (!canReply) result.append(t(' Without an email or phone number, the team cannot contact you.', '您没有留下邮箱或电话，工作人员无法直接联系您。'));
+      if (linked) result.insertAdjacentHTML('beforeend', link('account', t('View my requests', '查看我的需求'), 'text-link'));
+      else result.append(t(' Guest requests do not appear in an account.', '访客提交的需求不会显示在账户中。'));
+      const again = document.createElement('button');
+      again.type = 'button';
+      again.className = 'button button-outline';
+      again.textContent = t('Start another request', '填写另一份需求');
+      again.addEventListener('click', () => {
+        form.reset();
+        form.elements.service.focus();
+      });
+      result.append(again);
+      result.hidden = false;
+    }
+    if (production() && !form.elements.type) {
+      if (receipt) showReceipt(receipt);
+      const reminder = document.createElement('p');
+      reminder.className = 'reply-reminder full-width small';
+      reminder.textContent = t('For a reply, add an email address or phone number above.', '如需工作人员回复，请在上方留下邮箱或电话。');
+      form.querySelector('.actions').before(reminder);
+      const checkReply = () => { reminder.hidden = Boolean(form.elements.email.value.trim() || form.elements.phone.value.trim()); };
+      form.addEventListener('input', checkReply);
+      form.addEventListener('reset', () => { reminder.hidden = false; });
+      checkReply();
+      const info = document.createElement('div');
+      info.className = 'intake-context full-width';
+      form.prepend(info);
+      identity = window.CareBackend.getSession();
+      identity.then(session => {
+        if (!info.isConnected) return;
+        info.innerHTML = session
+          ? t('Signed in · Follow progress in ', '已登录，可随时查看进度。') + link('account', t('My account', '我的账户'), 'text-link')
+          : t('Guest request · Sign in before filling this out to track progress. ', '当前为访客。如需在线查看进度，请先登录再填写。') + link('account', t('Sign in', '登录'), 'text-link');
+      }).catch(() => { info.textContent = t('Unable to check your sign-in status.', '暂时无法确认登录状态。'); });
+    }
     const localIntake = !form.elements.type && window.CareIntake?.enabled();
     let intakeKey = null;
     let sending = false;
@@ -487,6 +864,12 @@
     const updateScope = () => {
       const service = serviceById(form.elements.service.value);
       const zip = form.elements.zip.value;
+      if (production()) {
+        const scope = document.getElementById('request-scope');
+        scope.hidden = !normalizeZip(zip);
+        scope.textContent = t('We’ll need to confirm coverage for this ZIP.', '此邮编的服务范围还需确认。');
+        return;
+      }
       const city = cityForZip(zip);
       let message = t('Choose a service and ZIP code to see an illustrative status.', '选择服务与邮编，查看示例状态。');
       if (service) {
@@ -503,7 +886,47 @@
     form.addEventListener('input', () => { if (!sending) intakeKey = null; result.hidden = true; result.textContent = ''; });
     form.addEventListener('submit', async event => {
       event.preventDefault();
-      if (sending || !form.reportValidity()) return;
+      if (sending || receipt || !form.reportValidity()) return;
+      if (production() && !form.elements.type) {
+        sending = true;
+        const controls = Array.from(form.elements);
+        controls.forEach(control => control.disabled = true);
+        const submit = form.querySelector('[type=submit]');
+        const label = submit.firstChild;
+        const original = label.textContent;
+        label.textContent = t('Submitting…', '正在提交…');
+        form.setAttribute('aria-busy', 'true');
+        result.hidden = true;
+        try {
+          const value = name => form.elements[name]?.value.trim() || '';
+          const planName = data.plans.find(p => p.id === value('plan'))?.name;
+          const summary = { service: value('service'), zip: normalizeZip(value('zip')), planName,
+            canReply: Boolean(value('email') || value('phone')) };
+          const message = [planName && `Plan / 咨询计划 · ${planName}`, value('tasks')].filter(Boolean).join('\n');
+          const accountId = (await identity)?.user?.id ?? null;
+          if (!form.isConnected) return;
+          const saved = await window.CareBackend.submitIntake({
+            accountId,
+            zip: value('zip'), service: value('service'), preferred_language: value('language'),
+            contact_email: value('email'), contact_phone: value('phone'), message,
+            noticeLanguage: lang, consent: Boolean(form.elements.demoAcknowledged?.checked)
+          });
+          if (!form.isConnected) return;
+          form.reset();
+          receipt = { ...summary, linked: saved.linked, reference: saved.id?.slice(0, 8).toUpperCase() };
+          showReceipt(receipt);
+        } catch (error) {
+          result.textContent = t('Submission not confirmed. Your entries are still here. Check your requests before retrying.', '未能确认提交成功，填写内容已保留。请先确认是否已收到需求，再尝试提交。');
+        } finally {
+          sending = false;
+          label.textContent = original;
+          form.removeAttribute('aria-busy');
+          controls.forEach(control => control.disabled = false);
+        }
+        result.hidden = false;
+        result.focus();
+        return;
+      }
       const zip = form.elements.zip?.value;
       const service = serviceById(form.elements.service?.value);
       const routing = service && /^[0-9]{5}$/.test(zip) ? status(zip, service) : '';
@@ -533,6 +956,10 @@
       result.focus();
     });
     form.addEventListener('reset', event => {
+      receipt = null;
+      if (production() && !form.elements.type) homeZip = lookupZip = '';
+      form.classList.remove('submitted');
+      document.getElementById('form-demo-note').hidden = false;
       // Reset to an empty draft, including URL-prefilled fields. No entries persist.
       event.preventDefault();
       for (const element of form.elements) {
@@ -548,6 +975,8 @@
   }
 
   function render(moveFocus = false) {
+    const previousLanguage = lang;
+    const previousRoute = route;
     const rawHash = window.location.hash.slice(1);
     const raw = !rawHash || rawHash === 'main' ? '/en' : rawHash;
     const [path, query = ''] = raw.split('?');
@@ -558,13 +987,19 @@
     if (params.has('zip')) {
       // Legacy links may carry a ZIP in the hash; move it to memory and clean the URL.
       const legacyZip = params.get('zip') || '';
-      if (/^[0-9]{5}$/.test(legacyZip)) lookupZip = legacyZip;
+      if (normalizeZip(legacyZip)) lookupZip = normalizeZip(legacyZip);
       params.delete('zip');
       window.history.replaceState(null, '', window.location.pathname + window.location.search + url(route));
     }
+    if (route.startsWith('cities/')) lookupZip = selectedZip(cityById(parts[1]));
     if (route !== 'join/assessment') { assessmentAnswers = {}; assessmentComplete = false; assessmentStep = 0; }
     document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
     document.body.classList.remove('menu-open');
+    // Copy only between language versions of the same live form. Never persist a draft.
+    const previousForm = document.getElementById('demo-form');
+    const draft = production() && route === 'request' && previousRoute === route &&
+      previousLanguage !== lang && previousForm ? new FormData(previousForm) : null;
+    if (!draft) receipt = null;
     renderChrome();
     const pages = { '': homePage, services: servicesPage, cities: citiesPage, areas: areasPage, how: howPage, plans: plansPage, safety: safetyPage, join: joinPage, 'join/assessment': assessmentPage, 'join/requirements': requirementsPage, community: communityPage, about: aboutPage, contact: () => requestPage(true), request: () => requestPage(), account: accountPage, privacy: () => policyPage('privacy'), terms: () => policyPage('terms') };
     if (pages[route]) main.innerHTML = pages[route]();
@@ -577,7 +1012,7 @@
       else if (c && segments.length === 3 && serviceById(segments[2])) main.innerHTML = servicePage(serviceById(segments[2]), c);
       else main.innerHTML = notFound();
     }
-    if (route && main.innerHTML.includes('<!-- page-heading-end -->')) {
+    if (route && route !== 'request' && main.innerHTML.includes('<!-- page-heading-end -->')) {
       let html = main.innerHTML;
       if (!html.includes('class="breadcrumbs"')) {
         const crumbs = `<nav class="breadcrumbs" aria-label="${t('Breadcrumb', '面包屑导航')}">${link('', esc(t('Home', '首页')))}<span aria-hidden="true">›</span>${route.startsWith('join/') ? link('join', esc(t('CareDoers', '康都人'))) + '<span aria-hidden="true">›</span>' : ''}<span>${esc(document.title.replace(' | CareDoDo', ''))}</span></nav>`;
@@ -586,10 +1021,18 @@
       const marker = '<!-- page-heading-end -->';
       const headEnd = html.indexOf(marker) + marker.length;
       const sectionEnd = html.indexOf('</section>', headEnd);
-      const aside = `<aside class="consult-aside"><p class="eyebrow">${esc(t('Here to help', '从沟通开始'))}</p><h2>${esc(t('What would make the day easier?', '什么能让日常轻松一点？'))}</h2><p>${esc(t('Tell us about your family, your ZIP code and the tasks you have in mind.', '说说家人的情况、邮编，以及希望有人搭把手的事情。'))}</p>${button('request', t('Let’s talk', '预约咨询'))}<p class="small">${esc(t('Preview only · Pricing and availability to be confirmed.', '仅供预览 · 费用及可用情况待确认。'))}</p>${link('join/assessment', esc(t('Looking for a care career?', '想成为康都人？')) + ' →', 'text-link')}</aside>`;
+      const detailService = currentService();
+      const showAside = detailService ? detailService.status === 'active' : ['how','about','safety'].includes(route);
+      const aside = `<aside class="consult-aside"><p class="eyebrow">${esc(t('Here to help', '从沟通开始'))}</p><h2>${esc(t('What would make the day easier?', '什么能让日常轻松一点？'))}</h2><p>${esc(t('Tell us about your family, your ZIP code and the tasks you have in mind.', '说说家人的情况、邮编，以及希望有人搭把手的事情。'))}</p>${button('request', t('Let’s talk', '预约咨询'), { service: detailService?.id })}<p class="small">${esc(production() ? t('Prices and availability require confirmation.', '费用及可用情况待确认。') : t('Preview only · Pricing and availability to be confirmed.', '仅供预览 · 费用及可用情况待确认。'))}</p>${link('join/assessment', esc(t('Looking for a care career?', '想成为康都人？')) + ' →', 'text-link')}</aside>`;
       const firstNestedSection = html.indexOf('<section', headEnd);
       const wrapEnd = firstNestedSection !== -1 && firstNestedSection < sectionEnd ? firstNestedSection : sectionEnd;
-      main.innerHTML = html.slice(0, headEnd) + '<div class="inner-layout"><div class="inner-body">' + html.slice(headEnd, wrapEnd) + '</div>' + aside + '</div>' + html.slice(wrapEnd);
+      main.innerHTML = !showAside ? html : html.slice(0, headEnd) + '<div class="inner-layout"><div class="inner-body">' + html.slice(headEnd, wrapEnd) + '</div>' + aside + '</div>' + html.slice(wrapEnd);
+    }
+    if (draft) {
+      const fields = document.getElementById('demo-form').elements;
+      for (const name of ['service','zip','plan','language','email','phone','tasks']) {
+        if (draft.has(name)) fields[name].value = draft.get(name);
+      }
     }
     bindPage();
     if (moveFocus) { main.focus({ preventScroll: true }); window.scrollTo(0, 0); }
@@ -608,6 +1051,40 @@
       footer.inert = false;
     }
   });
+  // Clear private views when another tab signs out or changes accounts.
+  window.addEventListener('storage', event => {
+    if (!production() || (event.key && !/^sb-.+-auth-token$/.test(event.key))) return;
+    // Token refresh for the same account should not interrupt edits.
+    try {
+      const oldId = JSON.parse(event.oldValue)?.user?.id;
+      if (oldId && oldId === JSON.parse(event.newValue)?.user?.id) return;
+    } catch (_) { /* Unknown session change: clear private views. */ }
+    if (route === 'account') render();
+    if (route === 'request') {
+      const form = document.getElementById('demo-form');
+      if (!form) return;
+      lookupZip = homeZip = '';
+      form.reset();
+      render();
+      const note = document.getElementById('form-demo-note');
+      note.textContent = t('The signed-in account changed. We cleared the form for privacy. Check your account before entering details.', '登录账户已变更。为保护隐私，已清空表单，请核对账户后再填写。');
+    }
+  });
   window.addEventListener('hashchange', () => render(true));
-  render();
+  Promise.resolve(window.CAREDODO_CONFIG_READY).then(async () => {
+    // Let Supabase consume an email callback before handing the fragment to our router.
+    if (production() && /^#(?:access_token|error)=/.test(location.hash)) {
+      let signedIn = false;
+      try { signedIn = Boolean(await window.CareBackend.getSession()); } catch (_) { /* allow retry */ }
+      const language = sessionStorage.getItem('caredodo-auth-language') === 'zh' ? 'zh' : 'en';
+      history.replaceState(null, '', location.pathname + `#/${language}/account`);
+      render();
+      if (!signedIn) {
+        document.getElementById('account-production')?.insertAdjacentHTML('beforebegin',
+          `<p class="notice">${t('Link invalid or expired. Request a new one.', '链接无效或已过期，请重新申请。')}</p>`);
+      }
+      return;
+    }
+    render();
+  });
 })();
