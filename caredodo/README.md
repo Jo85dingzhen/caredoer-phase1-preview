@@ -1,19 +1,59 @@
-# CareDoDo static site
+# CareDoDo · 家庭端与运营后台
 
-Static demonstration of non-medical companionship, daily assistance and light housekeeping. English and Chinese pages share the same service and ZIP-code flows.
+[返回项目首页](../README.md)　·　[隐私说明草稿](http://127.0.0.1:8791/?role=family#/zh/privacy)　·　[上线指南](PRODUCTION-上线指南.md)
 
-All coverage, prices and service arrangements remain examples or pending confirmation. The checked-in default is `preview` mode: forms do not send or store personal information, and login is not available. The CareDoer link opens the separate training preview.
+家庭和运营人员用同一个需求编号核对进度。以下截图使用虚构资料。
 
-Production mode is opt-in and requires a Supabase Project URL plus anon public key. It lazily loads Supabase only after configuration validation, and falls back to preview mode if configuration is invalid or resembles a prohibited `service_role` key. See [PRODUCTION-上线指南.md](PRODUCTION-上线指南.md) and `../supabase/` for setup, RLS, seeds, and retention guidance. Privacy Notice remains “草稿，待法务审核 / Draft, pending legal review”.
+> 截图展示本地开发版。当前 `demo` 分支可以手动复制编号并在运营后台查找需求。家庭端一键复制与筛选、后台分状态计数仍在本地测试。
 
-No build is required. GitHub Pages serves this directory from the existing repository. See assets/photos/CREDITS.md and the font license files for asset credits.
+## 01　家庭端
 
-## 家庭端和运营后台演示
+![家庭通过编号和处理进度查询已提交的需求](../docs/preview/family.jpg)
 
-在仓库根目录运行 `python3 tests/preview_workspace.py`，然后打开[家庭端](http://127.0.0.1:8791/?role=family#/zh/account)或[运营后台](http://127.0.0.1:8791/?role=staff#/zh/account)。只使用示例资料，刷新后重置。
+- **提交需求**　选择服务和邮编，填写偏好与联系方式。提交只表示收到需求，上门时间仍需确认。
+- **查询进度**　登录后提交的需求会显示 8 位编号。复制编号，在「我的需求」中查询，也可以按状态筛选。
+- **查看记录**　展开详情可查看最近一次更新和此前的状态变化。访客提交的需求不显示在个人账户中，也不支持按编号公开查询。
 
-### 进度记录与内部备注
+## 02　运营后台
 
-登录家庭账户提交后，可用回执上的 8 位编号查找需求。展开「我的需求」可查看实际发生的状态变化，最新记录在上方。访客提交不返回编号，也不开放按编号查询个人资料。
+![运营工作台按状态统计需求，并提供服务、邮编和编号筛选](../docs/preview/staff.jpg)
 
-在「需求跟进」里展开详情，输入不含敏感信息的交接内容后点「保存备注」。可单独记录下一步，不会同时更改状态或通知家庭。列表显示最近 20 条内部备注。切换到家庭端，同一需求应只显示状态记录和原始申请内容。演示请在同一标签页切换角色，各标签页的模拟数据互相独立。
+| 操作 | 结果 |
+| --- | --- |
+| 筛选服务、邮编或编号 | 顶部数字统计符合条件的全部记录，包含其他分页 |
+| 保存处理状态 | 家庭端刷新进度后可查看变化，系统不会自动发送邮件或短信 |
+| 保存内部备注 | 最近 20 条备注供授权人员交接，家庭端的进度和更新时间保持不变 |
+
+备注只记录跟进所需的信息。请勿写入医疗信息、详细住址或付款资料。
+
+## 03　选择运行方式
+
+| 方式 | 适用场景 | 数据范围 |
+| --- | --- | --- |
+| [本地双角色演示](http://127.0.0.1:8791/?role=family#/zh/account) | 演示提交、查询、跟进和角色切换 | 当前标签页的模拟数据，刷新即重置 |
+| 静态预览 | 查看中英文页面和示例服务范围 | 默认 `preview`，关闭登录和表单投递 |
+| [Supabase 联调](../supabase/README.md) | 验证账号、数据库权限和状态记录 | 需单独配置测试环境，使用隔离的测试数据 |
+
+从仓库根目录运行双角色演示，随后打开[中文家庭端](http://127.0.0.1:8791/?role=family#/zh/account)、[英文家庭端](http://127.0.0.1:8791/?role=family#/en/account)或[运营后台](http://127.0.0.1:8791/?role=staff#/zh/account)。体验跨角色操作时请在页面顶部切换，避免新开标签页。
+
+```sh
+python3 tests/preview_workspace.py
+```
+
+<details>
+<summary>开发、测试与素材说明</summary>
+
+静态页面无需构建。生产模式按需加载 Supabase 客户端，配置无效时回退到预览。仅在本机使用被忽略的 `config.local.js`。不要提交项目凭据、测试邮件或本地数据库。
+
+从仓库根目录运行基础测试。
+
+```sh
+node --test tests/*.test.cjs
+python3 -m unittest discover -s tests
+```
+
+完整联调使用 `bash tests/run_flow.sh`，需要 Docker、Node.js、Python Playwright 和 Chromium。请参阅[上线前核对事项](PRODUCTION-上线指南.md)和[照片来源](assets/photos/CREDITS.md)。字体许可随素材保存在 `assets/` 下。
+
+</details>
+
+服务范围、价格和安排以业务确认结果为准。隐私政策和使用条款待公司确认。
