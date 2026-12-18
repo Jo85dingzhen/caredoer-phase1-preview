@@ -1,6 +1,12 @@
 # CareDoer 第一阶段演示
 
-## Live demo / 在线演示
+## CareDoDo 家庭端和运营后台演示
+
+在仓库根目录运行 `python3 tests/preview_workspace.py`，打开[家庭端](http://127.0.0.1:8791/?role=family#/zh/account)或[运营后台](http://127.0.0.1:8791/?role=staff#/zh/account)。演示使用模拟数据，刷新后重置。
+
+在运营后台展开第二条「日常生活协助」，修改状态并保存，再添加内部备注。在同一页切回家庭端，可以看到更新的进度，内部备注仅运营人员可见。
+
+## GitHub Pages 旧版演示（main 分支）
 
 - CareDoDo 演示（英文）/ CareDoDo demo (EN): [https://jo85dingzhen.github.io/caredoer-phase1-preview/caredodo/index.html#/en](https://jo85dingzhen.github.io/caredoer-phase1-preview/caredodo/index.html#/en)
 - CareDoDo 演示（中文）/ CareDoDo demo (ZH): [https://jo85dingzhen.github.io/caredoer-phase1-preview/caredodo/index.html#/zh](https://jo85dingzhen.github.io/caredoer-phase1-preview/caredodo/index.html#/zh)

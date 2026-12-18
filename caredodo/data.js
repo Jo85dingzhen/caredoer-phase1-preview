@@ -175,11 +175,11 @@ window.CAREDODO_DATA = {
   availability: {
     matching: { en: 'May request matching', zh: '可申请匹配' },
     waitlist: { en: 'Waitlist', zh: '候补' },
-    interest: { en: 'Register interest', zh: '登记服务意向' }
+    interest: { en: 'Preview interest form (not sent)', zh: '预览意向表（不会提交）' }
   },
   plans: [
     { id: 'basic', name: 'Basic', title: { en: 'Help as you need it', zh: '按需预约' }, description: { en: 'For occasional requests with the task list and timing confirmed for each visit.', zh: '适合偶尔需要支持的家庭，每次确认任务与时段。' } },
     { id: 'plus', name: 'Plus', title: { en: 'A regular rhythm', zh: '固定频次' }, description: { en: 'For recurring support. A consistent CareDoer is a matching preference, subject to availability.', zh: '适合固定频次的支持需求。优先匹配固定 CareDoer，人选与时段以运营确认为准。' } },
-    { id: 'family', name: 'Family', title: { en: 'Ongoing family support', zh: '持续服务与家属反馈' }, description: { en: 'For ongoing support and service summaries shared with family members within their authorization.', zh: '适合持续服务，并向获授权家属共享权限范围内的服务摘要。' } }
+    { id: 'family', name: 'Family', title: { en: 'Ongoing family support', zh: '持续服务与家属反馈' }, description: { en: 'For ongoing help. Sharing visit summaries with authorized relatives is planned.', zh: '适合持续需要帮助的家庭。向获授权家属分享服务摘要的功能仍在规划中。' } }
   ]
 };

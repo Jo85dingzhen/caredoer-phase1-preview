@@ -4,6 +4,7 @@ __pycache__/
 *.sqlite3
 *.sqlite3-*
 *.env
+caredodo/config.local.js
 
 # Local-only operator/test console (token form; not for the public Pages build)
 admin.html

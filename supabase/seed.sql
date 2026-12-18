@@ -1,0 +1,4 @@
+-- ZERO real coverage data is included. Leave this file empty until Andy confirms coverage.
+-- Optional example only; it is deliberately commented out and must not be treated as real coverage.
+-- insert into public.service_areas (zip, city, service, status, notes)
+-- values ('00000', 'EXAMPLE ONLY', 'companion', '待确认', 'EXAMPLE – not real coverage, replace after Andy confirms');
