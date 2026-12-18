@@ -881,3 +881,6 @@ html[lang="zh-CN"] .hero h1 em { font-style:normal; }
 .edition-switch { margin:20px 0; background:var(--tint); padding:14px 18px; font-size:15px; border-left:3px solid var(--accent); }
 .edition-switch a { display:inline-block; font-weight:600; }
 @media print { .edition-switch a { display:none; } }
+
+.footer-bottom .site-address {overflow-wrap:anywhere;max-width:100%;font-size:13px;text-decoration:underline;text-underline-offset:3px}
+#demo-bar button {cursor:pointer;font-weight:600}

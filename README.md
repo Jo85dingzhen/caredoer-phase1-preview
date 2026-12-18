@@ -1,12 +1,18 @@
-# CareDoer 第一阶段演示
+# CareDoDo 康都都 · 在线演示
 
-## Live demo / 在线演示
+[**https://jo85dingzhen.github.io/caredoer-phase1-preview/caredodo/**](https://jo85dingzhen.github.io/caredoer-phase1-preview/caredodo/)
 
-- CareDoDo 演示（英文）/ CareDoDo demo (EN): [https://jo85dingzhen.github.io/caredoer-phase1-preview/caredodo/index.html#/en](https://jo85dingzhen.github.io/caredoer-phase1-preview/caredodo/index.html#/en)
-- CareDoDo 演示（中文）/ CareDoDo demo (ZH): [https://jo85dingzhen.github.io/caredoer-phase1-preview/caredodo/index.html#/zh](https://jo85dingzhen.github.io/caredoer-phase1-preview/caredodo/index.html#/zh)
-- CareDoDo 隐私说明 / Privacy notice (EN): [https://jo85dingzhen.github.io/caredoer-phase1-preview/caredodo/index.html#/en/privacy](https://jo85dingzhen.github.io/caredoer-phase1-preview/caredodo/index.html#/en/privacy)
-- CareDoDo 隐私说明 / Privacy notice (ZH): [https://jo85dingzhen.github.io/caredoer-phase1-preview/caredodo/index.html#/zh/privacy](https://jo85dingzhen.github.io/caredoer-phase1-preview/caredodo/index.html#/zh/privacy)
-- CareDoer 第一阶段演示 / Main preview: [https://jo85dingzhen.github.io/caredoer-phase1-preview/](https://jo85dingzhen.github.io/caredoer-phase1-preview/)
+[中文首页](https://jo85dingzhen.github.io/caredoer-phase1-preview/caredodo/#/zh) · [English](https://jo85dingzhen.github.io/caredoer-phase1-preview/caredodo/#/en) · [家庭端](https://jo85dingzhen.github.io/caredoer-phase1-preview/caredodo/?role=family#/zh/account) · [运营后台](https://jo85dingzhen.github.io/caredoer-phase1-preview/caredodo/?role=staff#/zh/account)
+
+请使用虚构资料。演示在当前标签页内运行，刷新后重置。没有真实账号、收件、上门预约或付款。
+
+1. 在[家庭端提交示例需求](https://jo85dingzhen.github.io/caredoer-phase1-preview/caredodo/?role=family#/zh/request)，复制 8 位需求编号。
+2. 用页面顶部的按钮切换到运营端，按编号筛选，保存进度并添加内部备注。
+3. 切回家庭端查看进度。请在同一标签页操作，单独打开的页面不会共享记录。
+
+[隐私政策](https://jo85dingzhen.github.io/caredoer-phase1-preview/caredodo/#/zh/privacy) · [使用条款](https://jo85dingzhen.github.io/caredoer-phase1-preview/caredodo/#/zh/terms) · [Privacy](https://jo85dingzhen.github.io/caredoer-phase1-preview/caredodo/#/en/privacy) · [Terms](https://jo85dingzhen.github.io/caredoer-phase1-preview/caredodo/#/en/terms)
+
+## [CareDoer 职业培训演示](https://jo85dingzhen.github.io/caredoer-phase1-preview/)
 
 从岗位查看工作场景、对应培训、所需凭证和申请上岗的步骤。托育儿科急救首班链接至 ALLCPR 的正式报名页。PHS 意向演示与测试记录仅保存在当前浏览器；「测试记录」可模拟儿科急救报名、取消和退款。测试表单请使用示例资料。
 

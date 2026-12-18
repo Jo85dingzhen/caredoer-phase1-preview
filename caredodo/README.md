@@ -1,7 +1,7 @@
-# CareDoDo desktop preview
+# CareDoDo · 康都都
 
-Static demonstration of non-medical companionship, daily assistance and light housekeeping. English and Chinese pages share the same service and ZIP-code flows.
+[Open CareDoDo](https://jo85dingzhen.github.io/caredoer-phase1-preview/caredodo/) · [Family](https://jo85dingzhen.github.io/caredoer-phase1-preview/caredodo/?role=family#/en/account) · [Staff](https://jo85dingzhen.github.io/caredoer-phase1-preview/caredodo/?role=staff#/en/account)
 
-All coverage, prices and service arrangements remain examples or pending confirmation. Forms do not send or store personal information on this public preview. The CareDoer link opens the separate training preview.
+This bilingual GitHub Pages demo uses a single tab’s memory for fictional requests, status changes and staff notes. Use the role switch in the same tab to try the complete workflow. Reload to reset. No cloud database, real accounts, bookings or payments are connected.
 
-No build is required. GitHub Pages serves this directory from the existing repository. See assets/photos/CREDITS.md and the font license files for asset credits.
+The role switch is only for sample records. Never use it with a live backend. Photo and font credits are in the assets folder.
